@@ -5,6 +5,7 @@ import './JamRoom.css';
 
 const JamRoom = () => {
   const [isConnected, setIsConnected] = useState(false);
+  const [feedback, setFeedback] = useState({});
   const [participants, setParticipants] = useState([
     { id: 'me', name: 'You', instrument: 'Guitar' }
   ]);
@@ -49,6 +50,13 @@ const JamRoom = () => {
     socket.on('audio-stream', (data) => {
       // In a real scenario, we'd feed this buffer to Web Audio API for playback.
       // For now, we just receive it.
+    });
+
+    socket.on('jam-feedback', (data) => {
+      setFeedback(prev => ({
+        ...prev,
+        [data.userId]: data
+      }));
     });
 
     return () => {
@@ -129,9 +137,31 @@ const JamRoom = () => {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
               AI Feedback
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-              Waiting for enough audio data to analyze pitch and rhythm synergy...
-            </p>
+            {Object.keys(feedback).length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                Waiting for enough audio data to analyze pitch and rhythm synergy...
+              </p>
+            ) : (
+              <div className="feedback-list" style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+                {Object.values(feedback).map(f => (
+                  <div key={f.userId} style={{padding: '1rem', background: 'rgba(255,255,255,0.05)', borderRadius: '12px'}}>
+                    <h4 style={{marginBottom: '0.5rem', color: 'var(--primary)'}}>
+                      {f.userId === socket.id ? 'You' : `User ${f.userId.substring(0,4)}`}
+                    </h4>
+                    <div style={{display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem'}}>
+                      <span>Pitch: <strong style={{color: 'white'}}>{f.dominant_pitch}</strong></span>
+                      <span>BPM: <strong style={{color: 'white'}}>{f.bpm}</strong></span>
+                    </div>
+                    <div style={{marginTop: '0.8rem', fontSize: '0.75rem', color: 'var(--text-muted)'}}>
+                      Onset Energy
+                      <div style={{marginTop: '0.3rem', height: '4px', background: 'rgba(0,0,0,0.3)', borderRadius: '2px'}}>
+                        <div style={{height: '100%', width: `${Math.min(f.onset_strength[1] * 100, 100)}%`, background: 'linear-gradient(90deg, var(--primary), var(--secondary))', borderRadius: '2px'}}></div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

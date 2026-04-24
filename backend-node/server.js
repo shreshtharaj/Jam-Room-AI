@@ -3,6 +3,8 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const axios = require('axios');
+const FormData = require('form-data');
 
 const app = express();
 app.use(cors());
@@ -31,13 +33,45 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('room-joined', { userId, instrument });
   });
 
-  socket.on('audio-stream', (data) => {
+  const userAudioBuffers = {};
+
+  socket.on('audio-stream', async (data) => {
     // Broadcast audio to other users in the room
     socket.to(data.roomId).emit('audio-stream', {
       userId: data.userId,
       audioData: data.audioData
     });
-    // Further integration: route to Python backend
+
+    if (!userAudioBuffers[data.userId]) {
+      userAudioBuffers[data.userId] = [];
+    }
+    userAudioBuffers[data.userId].push(data.audioData);
+
+    // After ~2 seconds of audio (8 chunks of 250ms)
+    if (userAudioBuffers[data.userId].length >= 8) {
+      const bufferToAnalyze = Buffer.concat(userAudioBuffers[data.userId]);
+      userAudioBuffers[data.userId] = []; // reset
+
+      try {
+        const formData = new FormData();
+        formData.append('userId', data.userId);
+        formData.append('sampleRate', 44100);
+        formData.append('audioData', bufferToAnalyze, {
+          filename: 'audio.webm',
+          contentType: 'audio/webm'
+        });
+
+        const response = await axios.post('http://localhost:8002/api/v1/analyze', formData, {
+          headers: formData.getHeaders()
+        });
+
+        if (response.data && response.data.status === 'success') {
+          io.to(data.roomId).emit('jam-feedback', response.data.data);
+        }
+      } catch (err) {
+        console.error('Error forwarding to Python:', err.message);
+      }
+    }
   });
 
   socket.on('disconnect', () => {
