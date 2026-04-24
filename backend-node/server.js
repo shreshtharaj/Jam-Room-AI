@@ -24,13 +24,25 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'AI Jam Room Node Backend' });
 });
 
+const roomUsers = {}; // roomId -> [users]
+const socketRoomMap = {}; // socketId -> roomId
+
 io.on('connection', (socket) => {
   console.log(`User connected: ${socket.id}`);
 
   socket.on('join-room', ({ roomId, userId, instrument }) => {
     socket.join(roomId);
+    socketRoomMap[socket.id] = { roomId, userId, instrument };
+    
+    if (!roomUsers[roomId]) roomUsers[roomId] = [];
+    roomUsers[roomId] = roomUsers[roomId].filter(u => u.userId !== userId);
+    roomUsers[roomId].push({ userId, instrument, socketId: socket.id });
+
     console.log(`${userId} (${instrument}) joined room ${roomId}`);
+    
     socket.to(roomId).emit('room-joined', { userId, instrument });
+    // Send full current state to the new user
+    socket.emit('room-state', roomUsers[roomId]);
   });
 
   const userAudioBuffers = {};
@@ -76,6 +88,15 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     console.log(`User disconnected: ${socket.id}`);
+    const userData = socketRoomMap[socket.id];
+    if (userData) {
+      const { roomId, userId } = userData;
+      if (roomUsers[roomId]) {
+        roomUsers[roomId] = roomUsers[roomId].filter(u => u.socketId !== socket.id);
+        socket.to(roomId).emit('user-left', { userId });
+      }
+      delete socketRoomMap[socket.id];
+    }
   });
 });
 

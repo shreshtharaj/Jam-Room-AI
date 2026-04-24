@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { socket } from '../services/socket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
+import RemoteUserAudio from '../components/RemoteUserAudio';
 import './JamRoom.css';
 
 const JamRoom = () => {
+  const [hasJoined, setHasJoined] = useState(false);
+  const [username, setUsername] = useState('');
+  const [instrument, setInstrument] = useState('Guitar');
   const [isConnected, setIsConnected] = useState(false);
   const [feedback, setFeedback] = useState({});
-  const [participants, setParticipants] = useState([
-    { id: 'me', name: 'You', instrument: 'Guitar' }
-  ]);
+  const [participants, setParticipants] = useState([]);
   const [roomId, setRoomId] = useState('demo-room');
 
   // Handle incoming audio data from the mic
@@ -25,13 +27,15 @@ const JamRoom = () => {
   const { isRecording, error, startRecording, stopRecording } = useAudioCapture(handleAudioData);
 
   useEffect(() => {
+    if (!hasJoined) return;
+
     // Connect to WebSocket server
     socket.connect();
 
     socket.on('connect', () => {
       setIsConnected(true);
       // Join default room
-      socket.emit('join-room', { roomId, userId: socket.id, instrument: 'Guitar' });
+      socket.emit('join-room', { roomId, userId: socket.id, instrument });
     });
 
     socket.on('disconnect', () => {
@@ -47,9 +51,26 @@ const JamRoom = () => {
       });
     });
 
+    socket.on('room-state', (users) => {
+      const mappedUsers = users.map(u => ({
+        id: u.userId,
+        name: u.userId === socket.id ? `${username} (You)` : `User ${u.userId.substring(0, 4)}`,
+        instrument: u.instrument
+      }));
+      setParticipants(mappedUsers);
+    });
+
+    socket.on('user-left', (data) => {
+      setParticipants(prev => prev.filter(p => p.id !== data.userId));
+      setFeedback(prev => {
+        const newFb = {...prev};
+        delete newFb[data.userId];
+        return newFb;
+      });
+    });
+
     socket.on('audio-stream', (data) => {
-      // In a real scenario, we'd feed this buffer to Web Audio API for playback.
-      // For now, we just receive it.
+      // Audio stream is now handled by the RemoteUserAudio component!
     });
 
     socket.on('jam-feedback', (data) => {
@@ -71,6 +92,47 @@ const JamRoom = () => {
       startRecording();
     }
   };
+
+  const handleJoin = (e) => {
+    e.preventDefault();
+    if (username.trim()) {
+      setHasJoined(true);
+    }
+  };
+
+  if (!hasJoined) {
+    return (
+      <div className="jam-room-container" style={{justifyContent: 'center', alignItems: 'center'}}>
+        <div className="glass-panel" style={{padding: '3rem', width: '100%', maxWidth: '400px', textAlign: 'center'}}>
+          <h1 style={{marginBottom: '2rem'}}>AI Jam Room</h1>
+          <form onSubmit={handleJoin} style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+            <input 
+              type="text" 
+              placeholder="Your Name" 
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              style={{padding: '0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: 'white'}}
+              required
+            />
+            <select 
+              value={instrument}
+              onChange={e => setInstrument(e.target.value)}
+              style={{padding: '0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: 'white'}}
+            >
+              <option value="Guitar">Guitar</option>
+              <option value="Vocals">Vocals</option>
+              <option value="Bass">Bass</option>
+              <option value="Drums">Drums</option>
+              <option value="Keys">Keys</option>
+            </select>
+            <button type="submit" style={{padding: '1rem', borderRadius: '8px', background: 'var(--primary)', color: 'white', fontWeight: 'bold', marginTop: '1rem'}}>
+              Enter Room
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="jam-room-container">
@@ -127,6 +189,7 @@ const JamRoom = () => {
                     <div className="name">{p.name}</div>
                     <div className="instrument">{p.instrument}</div>
                   </div>
+                  {p.id !== socket.id && <RemoteUserAudio userId={p.id} />}
                 </li>
               ))}
             </ul>
