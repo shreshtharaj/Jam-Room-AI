@@ -1,0 +1,142 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { socket } from '../services/socket';
+import { useAudioCapture } from '../hooks/useAudioCapture';
+import './JamRoom.css';
+
+const JamRoom = () => {
+  const [isConnected, setIsConnected] = useState(false);
+  const [participants, setParticipants] = useState([
+    { id: 'me', name: 'You', instrument: 'Guitar' }
+  ]);
+  const [roomId, setRoomId] = useState('demo-room');
+
+  // Handle incoming audio data from the mic
+  const handleAudioData = useCallback((audioBlob) => {
+    if (isConnected) {
+      socket.emit('audio-stream', {
+        roomId,
+        userId: socket.id,
+        audioData: audioBlob
+      });
+    }
+  }, [isConnected, roomId]);
+
+  const { isRecording, error, startRecording, stopRecording } = useAudioCapture(handleAudioData);
+
+  useEffect(() => {
+    // Connect to WebSocket server
+    socket.connect();
+
+    socket.on('connect', () => {
+      setIsConnected(true);
+      // Join default room
+      socket.emit('join-room', { roomId, userId: socket.id, instrument: 'Guitar' });
+    });
+
+    socket.on('disconnect', () => {
+      setIsConnected(false);
+    });
+
+    socket.on('room-joined', (data) => {
+      setParticipants(prev => {
+        if (!prev.find(p => p.id === data.userId)) {
+          return [...prev, { id: data.userId, name: `User ${data.userId.substring(0, 4)}`, instrument: data.instrument || 'Vocals' }];
+        }
+        return prev;
+      });
+    });
+
+    socket.on('audio-stream', (data) => {
+      // In a real scenario, we'd feed this buffer to Web Audio API for playback.
+      // For now, we just receive it.
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [roomId]);
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  return (
+    <div className="jam-room-container">
+      <header className="header">
+        <div className="logo-area">
+          <h1>AI Jam Room</h1>
+          <p>Real-time collaborative music environment</p>
+        </div>
+        <div className="connection-status glass-panel">
+          <div className={`status-dot ${isConnected ? 'connected' : ''}`}></div>
+          {isConnected ? 'Live' : 'Connecting...'}
+        </div>
+      </header>
+
+      <div className="main-content">
+        <div className="stage-area">
+          <div className="controls-panel glass-panel">
+            <h2>Your Stage</h2>
+            <p style={{ color: 'var(--text-muted)' }}>
+              {isRecording ? 'Broadcasting live to the room...' : 'Ready to jam? Start capturing audio.'}
+            </p>
+            
+            {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+
+            <button 
+              className={`record-btn ${isRecording ? 'recording' : ''}`}
+              onClick={toggleRecording}
+              title={isRecording ? "Stop Recording" : "Start Recording"}
+            >
+              {isRecording ? (
+                <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+              ) : (
+                <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+              )}
+            </button>
+
+            <div className="visualizer-placeholder">
+              {isRecording ? 'AUDIO WAVES VISUALIZER (COMING SOON)' : 'WAITING FOR AUDIO'}
+            </div>
+          </div>
+        </div>
+
+        <div className="sidebar">
+          <div className="participants-panel glass-panel">
+            <h3 className="panel-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              Band Members
+            </h3>
+            <ul className="participant-list">
+              {participants.map(p => (
+                <li key={p.id} className="participant-item">
+                  <div className="avatar">{p.name.charAt(0)}</div>
+                  <div className="user-info">
+                    <div className="name">{p.name}</div>
+                    <div className="instrument">{p.instrument}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="feedback-panel glass-panel">
+            <h3 className="panel-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              AI Feedback
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              Waiting for enough audio data to analyze pitch and rhythm synergy...
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default JamRoom;
