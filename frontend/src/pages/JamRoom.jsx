@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { socket } from '../services/socket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import RemoteUserAudio from '../components/RemoteUserAudio';
+import AudioVisualizer from '../components/AudioVisualizer';
 import './JamRoom.css';
 
 const JamRoom = () => {
@@ -24,7 +25,7 @@ const JamRoom = () => {
     }
   }, [isConnected, roomId]);
 
-  const { isRecording, error, startRecording, stopRecording } = useAudioCapture(handleAudioData);
+  const { isRecording, error, stream, startRecording, stopRecording } = useAudioCapture(handleAudioData);
 
   useEffect(() => {
     if (!hasJoined) return;
@@ -169,8 +170,11 @@ const JamRoom = () => {
               )}
             </button>
 
-            <div className="visualizer-placeholder">
-              {isRecording ? 'AUDIO WAVES VISUALIZER (COMING SOON)' : 'WAITING FOR AUDIO'}
+            <div className="visualizer-wrapper">
+              <AudioVisualizer stream={stream} isActive={isRecording} />
+              {!isRecording && (
+                <div className="visualizer-label">WAITING FOR AUDIO</div>
+              )}
             </div>
           </div>
         </div>
