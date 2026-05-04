@@ -4,6 +4,7 @@ import { socket } from '../services/socket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import RemoteUserAudio from '../components/RemoteUserAudio';
 import AudioVisualizer from '../components/AudioVisualizer';
+import FeedbackCard from '../components/FeedbackCard';
 import './JamRoom.css';
 
 const JamRoom = () => {
@@ -237,23 +238,9 @@ const JamRoom = () => {
                 Waiting for enough audio data to analyze pitch and rhythm synergy...
               </p>
             ) : (
-              <div className="feedback-list" style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+              <div className="feedback-list" style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                 {Object.values(feedback).map(f => (
-                  <div key={f.userId} style={{padding: '1rem', background: 'rgba(255,255,255,0.05)', borderRadius: '12px'}}>
-                    <h4 style={{marginBottom: '0.5rem', color: 'var(--primary)'}}>
-                      {f.userId === socket.id ? 'You' : `User ${f.userId.substring(0,4)}`}
-                    </h4>
-                    <div style={{display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem'}}>
-                      <span>Pitch: <strong style={{color: 'white'}}>{f.dominant_pitch}</strong></span>
-                      <span>BPM: <strong style={{color: 'white'}}>{f.bpm}</strong></span>
-                    </div>
-                    <div style={{marginTop: '0.8rem', fontSize: '0.75rem', color: 'var(--text-muted)'}}>
-                      Onset Energy
-                      <div style={{marginTop: '0.3rem', height: '4px', background: 'rgba(0,0,0,0.3)', borderRadius: '2px'}}>
-                        <div style={{height: '100%', width: `${Math.min(f.onset_strength[1] * 100, 100)}%`, background: 'linear-gradient(90deg, var(--primary), var(--secondary))', borderRadius: '2px'}}></div>
-                      </div>
-                    </div>
-                  </div>
+                  <FeedbackCard key={f.userId} feedback={f} isLocalUser={f.userId === socket.id} />
                 ))}
               </div>
             )}
