@@ -3,6 +3,7 @@ import librosa
 import numpy as np
 import tempfile
 import os
+from harmony import detect_key, generate_tip
 
 app = FastAPI(title="AI Jam Room Audio Engine")
 
@@ -32,7 +33,10 @@ async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), au
                         "userId": userId,
                         "dominant_pitch": "N/A",
                         "bpm": 0,
-                        "onset_strength": [0, 0, 0]
+                        "onset_strength": [0, 0, 0],
+                        "key": "Unknown",
+                        "confidence": 0.0,
+                        "tip": "Waiting for clearer audio... Try playing a bit louder."
                     }
                 }
 
@@ -57,13 +61,22 @@ async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), au
             # Map recent onset energy to a 0-1 scale for UI visualization
             energy_score = min(max_onset / 10.0, 1.0) 
 
+            # 4. Key Detection
+            key, confidence = detect_key(y, sr)
+            
+            # 5. Generate AI Tip
+            tip = generate_tip(pitch, bpm, energy_score, key)
+
             return {
                 "status": "success",
                 "data": {
                     "userId": userId,
                     "dominant_pitch": pitch,
                     "bpm": round(bpm, 1),
-                    "onset_strength": [avg_onset, energy_score, max_onset]
+                    "onset_strength": [avg_onset, energy_score, max_onset],
+                    "key": key,
+                    "confidence": confidence,
+                    "tip": tip
                 }
             }
         finally:
