@@ -8,8 +8,8 @@
 
 const { bufferAndAnalyze, clearUserBuffer } = require('../services/audioAnalysis');
 
-const roomUsers = {};      // roomId -> [{ userId, instrument, socketId }]
-const socketRoomMap = {};   // socketId -> { roomId, userId, instrument }
+const roomUsers = {};      // roomId -> [{ userId, username, instrument, socketId }]
+const socketRoomMap = {};   // socketId -> { roomId, userId, username, instrument }
 
 /**
  * Registers all socket event handlers on the given Socket.io server.
@@ -20,19 +20,19 @@ const registerRoomHandlers = (io) => {
     console.log(`User connected: ${socket.id}`);
 
     // ---- Join Room ----
-    socket.on('join-room', ({ roomId, userId, instrument }) => {
+    socket.on('join-room', ({ roomId, userId, username, instrument }) => {
       socket.join(roomId);
-      socketRoomMap[socket.id] = { roomId, userId, instrument };
+      socketRoomMap[socket.id] = { roomId, userId, username, instrument };
 
       if (!roomUsers[roomId]) roomUsers[roomId] = [];
       // Prevent duplicate entries for the same user
       roomUsers[roomId] = roomUsers[roomId].filter(u => u.userId !== userId);
-      roomUsers[roomId].push({ userId, instrument, socketId: socket.id });
+      roomUsers[roomId].push({ userId, username, instrument, socketId: socket.id });
 
-      console.log(`${userId} (${instrument}) joined room ${roomId}`);
+      console.log(`${username || userId} (${instrument}) joined room ${roomId}`);
 
       // Notify existing members
-      socket.to(roomId).emit('room-joined', { userId, instrument });
+      socket.to(roomId).emit('room-joined', { userId, username, instrument });
       // Send current room state to the new user
       socket.emit('room-state', roomUsers[roomId]);
     });

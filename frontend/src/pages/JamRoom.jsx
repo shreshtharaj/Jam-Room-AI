@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { socket } from '../services/socket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import RemoteUserAudio from '../components/RemoteUserAudio';
@@ -6,13 +7,15 @@ import AudioVisualizer from '../components/AudioVisualizer';
 import './JamRoom.css';
 
 const JamRoom = () => {
+  const { roomId } = useParams();
+  const navigate = useNavigate();
+
   const [hasJoined, setHasJoined] = useState(false);
   const [username, setUsername] = useState('');
   const [instrument, setInstrument] = useState('Guitar');
   const [isConnected, setIsConnected] = useState(false);
   const [feedback, setFeedback] = useState({});
   const [participants, setParticipants] = useState([]);
-  const [roomId, setRoomId] = useState('demo-room');
 
   // Handle incoming audio data from the mic
   const handleAudioData = useCallback((audioBlob) => {
@@ -35,8 +38,7 @@ const JamRoom = () => {
 
     socket.on('connect', () => {
       setIsConnected(true);
-      // Join default room
-      socket.emit('join-room', { roomId, userId: socket.id, instrument });
+      socket.emit('join-room', { roomId, userId: socket.id, username, instrument });
     });
 
     socket.on('disconnect', () => {
@@ -46,7 +48,7 @@ const JamRoom = () => {
     socket.on('room-joined', (data) => {
       setParticipants(prev => {
         if (!prev.find(p => p.id === data.userId)) {
-          return [...prev, { id: data.userId, name: `User ${data.userId.substring(0, 4)}`, instrument: data.instrument || 'Vocals' }];
+          return [...prev, { id: data.userId, name: data.username || `User ${data.userId.substring(0, 4)}`, instrument: data.instrument || 'Vocals' }];
         }
         return prev;
       });
@@ -55,7 +57,7 @@ const JamRoom = () => {
     socket.on('room-state', (users) => {
       const mappedUsers = users.map(u => ({
         id: u.userId,
-        name: u.userId === socket.id ? `${username} (You)` : `User ${u.userId.substring(0, 4)}`,
+        name: u.userId === socket.id ? `${username} (You)` : (u.username || `User ${u.userId.substring(0, 4)}`),
         instrument: u.instrument
       }));
       setParticipants(mappedUsers);
@@ -84,7 +86,7 @@ const JamRoom = () => {
     return () => {
       socket.disconnect();
     };
-  }, [roomId]);
+  }, [hasJoined, roomId]);
 
   const toggleRecording = () => {
     if (isRecording) {
@@ -101,33 +103,50 @@ const JamRoom = () => {
     }
   };
 
+  const copyRoomCode = () => {
+    navigator.clipboard.writeText(roomId);
+  };
+
+  // Pre-join gate: user must enter name + instrument
   if (!hasJoined) {
     return (
-      <div className="jam-room-container" style={{justifyContent: 'center', alignItems: 'center'}}>
-        <div className="glass-panel" style={{padding: '3rem', width: '100%', maxWidth: '400px', textAlign: 'center'}}>
-          <h1 style={{marginBottom: '2rem'}}>AI Jam Room</h1>
-          <form onSubmit={handleJoin} style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
-            <input 
-              type="text" 
-              placeholder="Your Name" 
+      <div className="jam-room-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <div className="join-modal glass-panel">
+          <button className="back-btn" onClick={() => navigate('/')} title="Back to lobby">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <h2>Join Session</h2>
+          <div className="room-code-display">
+            <span className="room-code-label">Room Code</span>
+            <span className="room-code-value">{roomId}</span>
+          </div>
+          <form onSubmit={handleJoin} className="join-form">
+            <input
+              type="text"
+              placeholder="Your Name"
               value={username}
               onChange={e => setUsername(e.target.value)}
-              style={{padding: '0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: 'white'}}
+              className="join-input"
               required
+              id="username-input"
+              autoFocus
             />
-            <select 
+            <select
               value={instrument}
               onChange={e => setInstrument(e.target.value)}
-              style={{padding: '0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: 'white'}}
+              className="join-select"
+              id="instrument-select"
             >
-              <option value="Guitar">Guitar</option>
-              <option value="Vocals">Vocals</option>
-              <option value="Bass">Bass</option>
-              <option value="Drums">Drums</option>
-              <option value="Keys">Keys</option>
+              <option value="Guitar">🎸 Guitar</option>
+              <option value="Vocals">🎤 Vocals</option>
+              <option value="Bass">🎸 Bass</option>
+              <option value="Drums">🥁 Drums</option>
+              <option value="Keys">🎹 Keys</option>
             </select>
-            <button type="submit" style={{padding: '1rem', borderRadius: '8px', background: 'var(--primary)', color: 'white', fontWeight: 'bold', marginTop: '1rem'}}>
-              Enter Room
+            <button type="submit" className="join-submit-btn" id="join-session-btn">
+              Enter Stage
             </button>
           </form>
         </div>
@@ -142,9 +161,18 @@ const JamRoom = () => {
           <h1>AI Jam Room</h1>
           <p>Real-time collaborative music environment</p>
         </div>
-        <div className="connection-status glass-panel">
-          <div className={`status-dot ${isConnected ? 'connected' : ''}`}></div>
-          {isConnected ? 'Live' : 'Connecting...'}
+        <div className="header-right">
+          <button className="room-code-chip glass-panel" onClick={copyRoomCode} title="Click to copy room code">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            {roomId}
+          </button>
+          <div className="connection-status glass-panel">
+            <div className={`status-dot ${isConnected ? 'connected' : ''}`}></div>
+            {isConnected ? 'Live' : 'Connecting...'}
+          </div>
         </div>
       </header>
 
