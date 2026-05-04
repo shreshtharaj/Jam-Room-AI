@@ -10,6 +10,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 
 const { registerHealthRoutes } = require('./controllers/healthController');
+const { registerRoomRoutes } = require('./controllers/roomController');
 const { registerRoomHandlers } = require('./sockets/roomHandler');
 
 // ---- Express App ----
@@ -19,6 +20,7 @@ app.use(express.json());
 
 // Mount REST routes
 registerHealthRoutes(app);
+registerRoomRoutes(app);
 
 // ---- HTTP + Socket.io Server ----
 const server = http.createServer(app);

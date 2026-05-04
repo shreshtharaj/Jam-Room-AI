@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createRoom, checkRoom, getActiveRooms } from '../services/api';
 import './Landing.css';
 
 /**
@@ -18,13 +19,30 @@ const Landing = () => {
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState('');
+  const [activeRooms, setActiveRooms] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleCreate = () => {
+  useEffect(() => {
+    // Fetch active rooms on mount
+    getActiveRooms()
+      .then(rooms => setActiveRooms(rooms))
+      .catch(err => console.error('Failed to fetch active rooms:', err));
+  }, []);
+
+  const handleCreate = async () => {
+    setIsLoading(true);
     const roomId = generateRoomCode();
-    navigate(`/room/${roomId}`);
+    try {
+      await createRoom(roomId);
+      navigate(`/room/${roomId}`);
+    } catch (err) {
+      setError(err.message || 'Failed to create room');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleJoin = (e) => {
+  const handleJoin = async (e) => {
     e.preventDefault();
     const code = joinCode.trim().toUpperCase();
     if (!code) {
@@ -35,8 +53,18 @@ const Landing = () => {
       setError('Room code must be at least 4 characters.');
       return;
     }
+    
+    setIsLoading(true);
     setError('');
-    navigate(`/room/${code}`);
+    
+    try {
+      await checkRoom(code);
+      navigate(`/room/${code}`);
+    } catch (err) {
+      setError(err.message || 'Room not found');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -67,11 +95,12 @@ const Landing = () => {
             className="landing-btn primary"
             onClick={handleCreate}
             id="create-room-btn"
+            disabled={isLoading}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            Create New Room
+            {isLoading ? 'Creating...' : 'Create New Room'}
           </button>
         </div>
 
@@ -98,12 +127,13 @@ const Landing = () => {
               }}
               maxLength={8}
               id="join-code-input"
+              disabled={isLoading}
             />
             <p className="error-text">{error || '\u00A0'}</p>
             <button
               type="submit"
               className="landing-btn secondary"
-              disabled={!joinCode.trim()}
+              disabled={!joinCode.trim() || isLoading}
               id="join-room-btn"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -111,7 +141,7 @@ const Landing = () => {
                 <polyline points="10 17 15 12 10 7" />
                 <line x1="15" y1="12" x2="3" y2="12" />
               </svg>
-              Join Session
+              {isLoading ? 'Joining...' : 'Join Session'}
             </button>
           </form>
         </div>
