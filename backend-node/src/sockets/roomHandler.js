@@ -15,7 +15,7 @@ const roomStore = require('../services/roomStore');
  */
 const registerRoomHandlers = (io) => {
   io.on('connection', (socket) => {
-    console.log(`User connected: ${socket.id}`);
+    console.log(`[SOCKET] User connected: ${socket.id}`);
 
     // ---- Join Room ----
     socket.on('join-room', ({ roomId, userId, username, instrument }) => {
@@ -23,7 +23,7 @@ const registerRoomHandlers = (io) => {
       
       roomStore.addParticipant(roomId, userId, username, instrument, socket.id);
 
-      console.log(`${username || userId} (${instrument}) joined room ${roomId}`);
+      console.log(`[SOCKET] ${username || userId} (${instrument}) joined room ${roomId}`);
 
       // Notify existing members
       socket.to(roomId).emit('room-joined', { userId, username, instrument });
@@ -44,13 +44,14 @@ const registerRoomHandlers = (io) => {
       // 2. Buffer and forward to Python for AI analysis
       const analysisResult = await bufferAndAnalyze(data.userId, data.audioData);
       if (analysisResult) {
+        console.log(`[SOCKET] Emitting jam-feedback to room ${data.roomId} for user ${data.userId.substring(0, 6)}`);
         io.to(data.roomId).emit('jam-feedback', analysisResult);
       }
     });
 
     // ---- Disconnect ----
     socket.on('disconnect', () => {
-      console.log(`User disconnected: ${socket.id}`);
+      console.log(`[SOCKET] User disconnected: ${socket.id}`);
       const participant = roomStore.removeParticipant(socket.id);
       if (participant) {
         socket.to(participant.roomId).emit('user-left', { userId: participant.userId });
@@ -61,4 +62,3 @@ const registerRoomHandlers = (io) => {
 };
 
 module.exports = { registerRoomHandlers };
-

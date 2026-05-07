@@ -17,6 +17,7 @@ const RemoteUserAudio = ({ userId }) => {
 
     const onSourceOpen = () => {
       try {
+        if (mediaSource.readyState !== 'open') return;
         const sourceBuffer = mediaSource.addSourceBuffer('audio/webm; codecs="opus"');
         sourceBufferRef.current = sourceBuffer;
 

@@ -1,88 +1,154 @@
+import traceback
+import sys
+import io
 from fastapi import FastAPI, UploadFile, File, Form
+from fastapi.middleware.cors import CORSMiddleware
 import librosa
 import numpy as np
 import tempfile
 import os
+import subprocess
 from harmony import detect_key, generate_tip
 
+# Fix Windows console encoding for Unicode characters
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
+# Find ffmpeg binary — use imageio-ffmpeg's bundled version
+try:
+    import imageio_ffmpeg
+    FFMPEG_PATH = imageio_ffmpeg.get_ffmpeg_exe()
+    print(f"[INIT] Using FFmpeg: {FFMPEG_PATH}")
+except ImportError:
+    FFMPEG_PATH = 'ffmpeg'
+    print("[INIT] imageio-ffmpeg not found, using system ffmpeg")
+
 app = FastAPI(title="AI Jam Room Audio Engine")
+
+# Enable CORS for all origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def read_root():
     return {"status": "ok", "service": "AI Jam Room Feedback Module"}
 
+def convert_webm_to_wav(webm_path, wav_path):
+    """Convert WebM/Opus audio to WAV using ffmpeg so librosa can read it."""
+    result = subprocess.run(
+        [FFMPEG_PATH, '-y', '-i', webm_path, '-ar', '44100', '-ac', '1', wav_path],
+        capture_output=True,
+        text=True,
+        timeout=15
+    )
+    if result.returncode != 0:
+        # Extract the actual error lines (skip ffmpeg version banner)
+        error_lines = [l for l in result.stderr.strip().split('\n') 
+                      if l.strip() and not l.strip().startswith(('ffmpeg version', 'built with', 'configuration:', 'lib'))]
+        error_msg = '\n'.join(error_lines[-3:]) if error_lines else result.stderr[-300:]
+        print(f"[FFMPEG ERROR] {error_msg}")
+        raise RuntimeError(f"FFmpeg conversion failed: {error_msg}")
+    print(f"[FFMPEG] Converted {webm_path} -> {wav_path}")
+    return wav_path
+
 @app.post("/api/v1/analyze")
 async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), audioData: UploadFile = File(...)):
+    print(f"\n[ANALYZE] Received audio from user: {userId}, sampleRate: {sampleRate}, filename: {audioData.filename}")
+    tmp_webm = None
+    tmp_wav = None
     try:
         content = await audioData.read()
+        print(f"[ANALYZE] Audio size: {len(content)} bytes")
+        if len(content) > 16:
+            print(f"[ANALYZE] First 16 bytes: {content[:16].hex()}")
         
-        # Save to a temporary file because soundfile/audioread handle containers (webm/ogg) better from disk
+        # Save webm to a temp file
         with tempfile.NamedTemporaryFile(delete=False, suffix='.webm') as tmp:
             tmp.write(content)
-            tmp_path = tmp.name
-            
-        try:
-            # Load audio using librosa
-            y, sr = librosa.load(tmp_path, sr=sampleRate)
-            
-            # Safety check: ensure audio is long enough and not completely silent
-            if len(y) < 2048 or np.max(np.abs(y)) < 0.01:
-                return {
-                    "status": "success",
-                    "data": {
-                        "userId": userId,
-                        "dominant_pitch": "N/A",
-                        "bpm": 0,
-                        "onset_strength": [0, 0, 0],
-                        "key": "Unknown",
-                        "confidence": 0.0,
-                        "tip": "Waiting for clearer audio... Try playing a bit louder."
-                    }
-                }
-
-            # 1. Calculate BPM (Tempo)
-            tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
-            bpm = float(tempo[0]) if isinstance(tempo, np.ndarray) else float(tempo)
-            
-            # 2. Calculate Dominant Pitch using YIN algorithm
-            f0 = librosa.yin(y, fmin=librosa.note_to_hz('C2'), fmax=librosa.note_to_hz('C7'))
-            valid_f0 = f0[f0 > 0]
-            if len(valid_f0) > 0:
-                median_f0 = np.median(valid_f0)
-                pitch = librosa.hz_to_note(median_f0)
-            else:
-                pitch = "N/A"
-                
-            # 3. Calculate Onset Strength (Energy)
-            onset_env = librosa.onset.onset_strength(y=y, sr=sr)
-            max_onset = float(np.max(onset_env)) if len(onset_env) > 0 else 0.0
-            avg_onset = float(np.mean(onset_env)) if len(onset_env) > 0 else 0.0
-            
-            # Map recent onset energy to a 0-1 scale for UI visualization
-            energy_score = min(max_onset / 10.0, 1.0) 
-
-            # 4. Key Detection
-            key, confidence = detect_key(y, sr)
-            
-            # 5. Generate AI Tip
-            tip = generate_tip(pitch, bpm, energy_score, key)
-
+            tmp_webm = tmp.name
+        
+        # Convert webm -> wav using ffmpeg
+        tmp_wav = tmp_webm.replace('.webm', '.wav')
+        convert_webm_to_wav(tmp_webm, tmp_wav)
+        print(f"[ANALYZE] Converted to WAV: {tmp_wav}")
+        
+        # Load audio using librosa from the WAV file
+        y, sr = librosa.load(tmp_wav, sr=sampleRate)
+        print(f"[ANALYZE] Loaded audio: {len(y)} samples, sr={sr}")
+        
+        # Safety check: ensure audio is long enough and not completely silent
+        if len(y) < 2048 or np.max(np.abs(y)) < 0.01:
+            print(f"[ANALYZE] Audio too short or silent (len={len(y)}, max_amp={np.max(np.abs(y)):.4f})")
             return {
                 "status": "success",
                 "data": {
                     "userId": userId,
-                    "dominant_pitch": pitch,
-                    "bpm": round(bpm, 1),
-                    "onset_strength": [avg_onset, energy_score, max_onset],
-                    "key": key,
-                    "confidence": confidence,
-                    "tip": tip
+                    "dominant_pitch": "N/A",
+                    "bpm": 0,
+                    "onset_strength": [0, 0, 0],
+                    "key": "Unknown",
+                    "confidence": 0.0,
+                    "tip": "Waiting for clearer audio... Try playing a bit louder."
                 }
             }
-        finally:
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
+
+        # 1. Calculate BPM (Tempo)
+        tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+        bpm = float(tempo[0]) if isinstance(tempo, np.ndarray) else float(tempo)
+        
+        # 2. Calculate Dominant Pitch using YIN algorithm
+        f0 = librosa.yin(y, fmin=librosa.note_to_hz('C2'), fmax=librosa.note_to_hz('C7'))
+        valid_f0 = f0[f0 > 0]
+        if len(valid_f0) > 0:
+            median_f0 = np.median(valid_f0)
+            pitch = librosa.hz_to_note(median_f0)
+        else:
+            pitch = "N/A"
+            
+        # 3. Calculate Onset Strength (Energy)
+        onset_env = librosa.onset.onset_strength(y=y, sr=sr)
+        max_onset = float(np.max(onset_env)) if len(onset_env) > 0 else 0.0
+        avg_onset = float(np.mean(onset_env)) if len(onset_env) > 0 else 0.0
+        
+        # Map recent onset energy to a 0-1 scale for UI visualization
+        energy_score = min(max_onset / 10.0, 1.0) 
+
+        # 4. Key Detection
+        key, confidence = detect_key(y, sr)
+        
+        # 5. Generate AI Tip
+        tip = generate_tip(pitch, bpm, energy_score, key)
+
+        result = {
+            "status": "success",
+            "data": {
+                "userId": userId,
+                "dominant_pitch": pitch,
+                "bpm": round(bpm, 1),
+                "onset_strength": [round(avg_onset, 3), round(energy_score, 3), round(max_onset, 3)],
+                "key": key,
+                "confidence": confidence,
+                "tip": tip
+            }
+        }
+        print(f"[ANALYZE] Result: pitch={pitch}, bpm={round(bpm,1)}, key={key}, confidence={confidence}")
+        return result
                 
     except Exception as e:
-        print(f"Error during analysis: {e}")
+        print(f"[ANALYZE ERROR] {e}")
+        print(traceback.format_exc())
         return {"status": "error", "message": str(e)}
+    finally:
+        # Cleanup temp files
+        for path in [tmp_webm, tmp_wav]:
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass

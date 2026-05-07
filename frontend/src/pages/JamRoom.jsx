@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { socket } from '../services/socket';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import RemoteUserAudio from '../components/RemoteUserAudio';
 import AudioVisualizer from '../components/AudioVisualizer';
-import FeedbackCard from '../components/FeedbackCard';
+import LiveFeedbackPanel from '../components/LiveFeedbackPanel';
+import SessionSummary from '../components/SessionSummary';
 import './JamRoom.css';
 
 const JamRoom = () => {
@@ -17,14 +18,24 @@ const JamRoom = () => {
   const [isConnected, setIsConnected] = useState(false);
   const [feedback, setFeedback] = useState({});
   const [participants, setParticipants] = useState([]);
+  
+  // Session tracking
+  const [feedbackHistory, setFeedbackHistory] = useState([]);
+  const [sessionStartTime, setSessionStartTime] = useState(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [sessionDuration, setSessionDuration] = useState(0);
+  const sessionTimerRef = useRef(null);
 
   // Handle incoming audio data from the mic
   const handleAudioData = useCallback((audioBlob) => {
     if (isConnected) {
-      socket.emit('audio-stream', {
-        roomId,
-        userId: socket.id,
-        audioData: audioBlob
+      // Convert Blob to ArrayBuffer before sending through Socket.io
+      audioBlob.arrayBuffer().then(buffer => {
+        socket.emit('audio-stream', {
+          roomId,
+          userId: socket.id,
+          audioData: buffer
+        });
       });
     }
   }, [isConnected, roomId]);
@@ -74,14 +85,17 @@ const JamRoom = () => {
     });
 
     socket.on('audio-stream', (data) => {
-      // Audio stream is now handled by the RemoteUserAudio component!
+      // Audio stream is handled by the RemoteUserAudio component
     });
 
     socket.on('jam-feedback', (data) => {
+      console.log('[FEEDBACK] Received jam-feedback:', data);
       setFeedback(prev => ({
         ...prev,
         [data.userId]: data
       }));
+      // Also track in history for session summary
+      setFeedbackHistory(prev => [...prev, { ...data, receivedAt: Date.now() }]);
     });
 
     return () => {
@@ -89,10 +103,42 @@ const JamRoom = () => {
     };
   }, [hasJoined, roomId]);
 
+  // Session timer — track duration while recording
+  useEffect(() => {
+    if (isRecording && !sessionStartTime) {
+      setSessionStartTime(Date.now());
+    }
+    
+    if (isRecording) {
+      sessionTimerRef.current = setInterval(() => {
+        if (sessionStartTime) {
+          setSessionDuration(Math.floor((Date.now() - sessionStartTime) / 1000));
+        }
+      }, 1000);
+    }
+
+    return () => {
+      if (sessionTimerRef.current) {
+        clearInterval(sessionTimerRef.current);
+      }
+    };
+  }, [isRecording, sessionStartTime]);
+
   const toggleRecording = () => {
     if (isRecording) {
       stopRecording();
+      // Calculate final session duration
+      if (sessionStartTime) {
+        const finalDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+        setSessionDuration(finalDuration);
+      }
+      // Show session summary after stopping
+      setShowSummary(true);
     } else {
+      // Reset history for new session
+      setFeedbackHistory([]);
+      setSessionStartTime(Date.now());
+      setSessionDuration(0);
       startRecording();
     }
   };
@@ -107,6 +153,19 @@ const JamRoom = () => {
   const copyRoomCode = () => {
     navigator.clipboard.writeText(roomId);
   };
+
+  const handleCloseSummary = () => {
+    setShowSummary(false);
+  };
+
+  const handleBackToLobby = () => {
+    setShowSummary(false);
+    socket.disconnect();
+    navigate('/');
+  };
+
+  // Get local user's latest feedback for the LiveFeedbackPanel
+  const myFeedback = socket.id ? feedback[socket.id] : null;
 
   // Pre-join gate: user must enter name + instrument
   if (!hasJoined) {
@@ -163,6 +222,12 @@ const JamRoom = () => {
           <p>Real-time collaborative music environment</p>
         </div>
         <div className="header-right">
+          {isRecording && sessionDuration > 0 && (
+            <div className="session-timer glass-panel">
+              <div className="timer-dot"></div>
+              {Math.floor(sessionDuration / 60)}:{(sessionDuration % 60).toString().padStart(2, '0')}
+            </div>
+          )}
           <button className="room-code-chip glass-panel" onClick={copyRoomCode} title="Click to copy room code">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -230,23 +295,23 @@ const JamRoom = () => {
 
           <div className="feedback-panel glass-panel">
             <h3 className="panel-title">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-              AI Feedback
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+              Live AI Feedback
             </h3>
-            {Object.keys(feedback).length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                Waiting for enough audio data to analyze pitch and rhythm synergy...
-              </p>
-            ) : (
-              <div className="feedback-list" style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
-                {Object.values(feedback).map(f => (
-                  <FeedbackCard key={f.userId} feedback={f} isLocalUser={f.userId === socket.id} />
-                ))}
-              </div>
-            )}
+            <LiveFeedbackPanel feedback={myFeedback} isRecording={isRecording} />
           </div>
         </div>
       </div>
+
+      {/* Session Summary Modal */}
+      {showSummary && (
+        <SessionSummary
+          feedbackHistory={feedbackHistory}
+          sessionDuration={sessionDuration}
+          onClose={handleCloseSummary}
+          onBackToLobby={handleBackToLobby}
+        />
+      )}
     </div>
   );
 };
