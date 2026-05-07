@@ -65,3 +65,60 @@ export const getActiveRooms = async () => {
   
   return data.data;
 };
+
+/**
+ * Upload a song for a room to analyze chords
+ * @param {string} roomId 
+ * @param {File} file — audio file (MP3, WAV, etc.)
+ * @returns {Promise<object>} Analyzed song data with chord timeline
+ */
+export const uploadSong = async (roomId, file) => {
+  const formData = new FormData();
+  formData.append('audioFile', file);
+
+  const response = await fetch(`${API_BASE_URL}/rooms/${roomId}/song`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to analyze song');
+  }
+
+  return data.data;
+};
+
+/**
+ * Get the analyzed song data for a room
+ * @param {string} roomId 
+ * @returns {Promise<object|null>} Song data or null
+ */
+export const getSongData = async (roomId) => {
+  const response = await fetch(`${API_BASE_URL}/rooms/${roomId}/song`);
+  if (response.status === 404) return null;
+  
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch song');
+  }
+
+  return data.data;
+};
+
+/**
+ * Remove the song from a room
+ * @param {string} roomId 
+ */
+export const removeSong = async (roomId) => {
+  const response = await fetch(`${API_BASE_URL}/rooms/${roomId}/song`, {
+    method: 'DELETE',
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to remove song');
+  }
+
+  return data;
+};

@@ -1,0 +1,111 @@
+.song-uploader {
+  width: 100%;
+}
+
+/* ── Drop Zone ── */
+.su-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  border: 2px dashed rgba(99, 102, 241, 0.25);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-height: 100px;
+}
+
+.su-dropzone:hover {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.su-dropzone.dragging {
+  border-color: var(--primary);
+  background: rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+}
+
+.su-dropzone.uploading {
+  cursor: default;
+  border-color: rgba(168, 85, 247, 0.4);
+}
+
+/* ── Prompt State ── */
+.su-prompt {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
+}
+
+.su-icon {
+  font-size: 2rem;
+  opacity: 0.7;
+}
+
+.su-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.su-text strong {
+  color: var(--text-main);
+  font-size: 0.9rem;
+}
+
+.su-text span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.su-formats {
+  color: rgba(99, 102, 241, 0.6) !important;
+  font-size: 0.7rem !important;
+  letter-spacing: 0.5px;
+}
+
+/* ── Uploading State ── */
+.su-uploading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.su-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(99, 102, 241, 0.2);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: su-spin 0.8s linear infinite;
+}
+
+@keyframes su-spin {
+  to { transform: rotate(360deg); }
+}
+
+.su-progress-text {
+  color: var(--text-main);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.su-progress-sub {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+/* ── Error ── */
+.su-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: var(--danger);
+  font-size: 0.75rem;
+}

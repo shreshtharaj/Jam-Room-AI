@@ -61,7 +61,7 @@ const generatePerformanceSummary = (stats) => {
  *  - onClose: function to close the modal
  *  - onBackToLobby: function to navigate back to landing
  */
-const SessionSummary = ({ feedbackHistory = [], sessionDuration = 0, onClose, onBackToLobby }) => {
+const SessionSummary = ({ feedbackHistory = [], sessionDuration = 0, chordMatchHistory = [], songData = null, onClose, onBackToLobby }) => {
 
   const stats = useMemo(() => {
     if (!feedbackHistory.length) {
@@ -181,6 +181,69 @@ const SessionSummary = ({ feedbackHistory = [], sessionDuration = 0, onClose, on
           </div>
           <div className="ss-ai-summary-text">{summaryText}</div>
         </div>
+
+        {/* Song Practice Report */}
+        {chordMatchHistory.length > 0 && songData && (() => {
+          const validMatches = chordMatchHistory.filter(m => m.status !== 'unknown');
+          const perfectCount = validMatches.filter(m => m.status === 'perfect').length;
+          const goodCount = validMatches.filter(m => m.status === 'good').length;
+          const offKeyCount = validMatches.filter(m => m.status === 'off-key').length;
+          const total = validMatches.length;
+          const accuracyScore = total > 0 ? Math.round(((perfectCount + goodCount * 0.5) / total) * 100) : 0;
+
+          return (
+            <div className="ss-practice-report">
+              <div className="ss-practice-header">
+                <span>🎼</span>
+                Song Practice Report
+              </div>
+              <div className="ss-practice-song">
+                <span className="ss-practice-song-name">{songData.filename}</span>
+                <span className="ss-practice-song-meta">{songData.key} • {Math.round(songData.bpm)} BPM</span>
+              </div>
+
+              {/* Accuracy Score */}
+              <div className="ss-practice-accuracy">
+                <div className="ss-practice-accuracy-value">{accuracyScore}%</div>
+                <div className="ss-practice-accuracy-label">Overall Accuracy</div>
+              </div>
+
+              {/* Match Breakdown Bar */}
+              <div className="ss-practice-breakdown">
+                <div className="ss-practice-bar">
+                  {perfectCount > 0 && (
+                    <div className="ss-bar-segment perfect" style={{ width: `${(perfectCount / total) * 100}%` }} title={`Perfect: ${perfectCount}`} />
+                  )}
+                  {goodCount > 0 && (
+                    <div className="ss-bar-segment good" style={{ width: `${(goodCount / total) * 100}%` }} title={`Good: ${goodCount}`} />
+                  )}
+                  {offKeyCount > 0 && (
+                    <div className="ss-bar-segment off-key" style={{ width: `${(offKeyCount / total) * 100}%` }} title={`Off-Key: ${offKeyCount}`} />
+                  )}
+                </div>
+                <div className="ss-practice-legend">
+                  <span className="ss-legend-item"><span className="ss-legend-dot perfect"></span>Perfect: {perfectCount}</span>
+                  <span className="ss-legend-item"><span className="ss-legend-dot good"></span>Good: {goodCount}</span>
+                  <span className="ss-legend-item"><span className="ss-legend-dot off-key"></span>Off-Key: {offKeyCount}</span>
+                </div>
+              </div>
+
+              {/* Recent Chord Matches */}
+              <div className="ss-practice-matches">
+                {validMatches.slice(-8).map((m, i) => (
+                  <div key={i} className={`ss-match-row ${m.status}`}>
+                    <span className="ss-match-expected">{m.expected}</span>
+                    <span className="ss-match-arrow">→</span>
+                    <span className="ss-match-played">{m.played}</span>
+                    <span className="ss-match-status">
+                      {m.status === 'perfect' ? '🎯' : m.status === 'good' ? '👍' : '⚠️'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Action Buttons */}
         <div className="ss-actions">

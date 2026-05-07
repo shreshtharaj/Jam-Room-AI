@@ -9,6 +9,7 @@ import tempfile
 import os
 import subprocess
 from harmony import detect_key, generate_tip
+from chord_extractor import match_chord, analyze_full_song
 
 # Fix Windows console encoding for Unicode characters
 if sys.platform == 'win32':
@@ -122,7 +123,12 @@ async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), au
         # 4. Key Detection
         key, confidence = detect_key(y, sr)
         
-        # 5. Generate AI Tip
+        # 5. Chord Detection (for practice mode comparison)
+        chromagram = librosa.feature.chroma_cqt(y=y, sr=sr, bins_per_octave=24)
+        avg_chroma = np.mean(chromagram, axis=1)
+        detected_chord, chord_confidence = match_chord(avg_chroma)
+
+        # 6. Generate AI Tip
         tip = generate_tip(pitch, bpm, energy_score, key)
 
         result = {
@@ -134,6 +140,8 @@ async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), au
                 "onset_strength": [round(avg_onset, 3), round(energy_score, 3), round(max_onset, 3)],
                 "key": key,
                 "confidence": confidence,
+                "detected_chord": detected_chord,
+                "chord_confidence": chord_confidence,
                 "tip": tip
             }
         }
@@ -152,3 +160,53 @@ async def analyze_audio(userId: str = Form(...), sampleRate: int = Form(...), au
                     os.remove(path)
                 except OSError:
                     pass
+
+
+@app.post("/api/v1/analyze-song")
+async def analyze_song(audioData: UploadFile = File(...)):
+    """
+    Analyze a full song file to extract chord progression, key, and BPM.
+    Accepts MP3, WAV, OGG, FLAC, WebM formats.
+    """
+    print(f"\n[SONG] Received song for analysis: {audioData.filename}")
+    tmp_input = None
+    tmp_wav = None
+    try:
+        content = await audioData.read()
+        print(f"[SONG] File size: {len(content)} bytes")
+
+        # Determine file extension from filename
+        ext = os.path.splitext(audioData.filename or 'audio.mp3')[1] or '.mp3'
+
+        # Save to temp file
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
+            tmp.write(content)
+            tmp_input = tmp.name
+
+        # Convert to WAV via FFmpeg
+        tmp_wav = tmp_input.rsplit('.', 1)[0] + '.wav'
+        convert_webm_to_wav(tmp_input, tmp_wav)
+        print(f"[SONG] Converted to WAV: {tmp_wav}")
+
+        # Load audio
+        y, sr = librosa.load(tmp_wav, sr=22050)  # Lower SR for faster processing
+        print(f"[SONG] Loaded: {len(y)} samples, sr={sr}, duration={len(y)/sr:.1f}s")
+
+        # Full analysis
+        result = analyze_full_song(y, sr)
+        print(f"[SONG] Extracted {result['chord_count']} chord segments, key={result['key']}, bpm={result['bpm']}")
+
+        return {"status": "success", "data": result}
+
+    except Exception as e:
+        print(f"[SONG ERROR] {e}")
+        print(traceback.format_exc())
+        return {"status": "error", "message": str(e)}
+    finally:
+        for path in [tmp_input, tmp_wav]:
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+

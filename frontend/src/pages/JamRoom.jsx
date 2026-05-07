@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { socket } from '../services/socket';
+import { getSongData as fetchSongData, removeSong } from '../services/api';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import RemoteUserAudio from '../components/RemoteUserAudio';
 import AudioVisualizer from '../components/AudioVisualizer';
 import LiveFeedbackPanel from '../components/LiveFeedbackPanel';
 import SessionSummary from '../components/SessionSummary';
+import SongUploader from '../components/SongUploader';
+import SongPracticePanel from '../components/SongPracticePanel';
 import './JamRoom.css';
 
 const JamRoom = () => {
@@ -26,6 +29,14 @@ const JamRoom = () => {
   const [sessionDuration, setSessionDuration] = useState(0);
   const sessionTimerRef = useRef(null);
 
+  // Song Practice Mode
+  const [songData, setSongData] = useState(null);
+  const [practiceStartTime, setPracticeStartTime] = useState(null);
+  const [practiceElapsed, setPracticeElapsed] = useState(0);
+  const [latestChordMatch, setLatestChordMatch] = useState(null);
+  const [chordMatchHistory, setChordMatchHistory] = useState([]);
+  const practiceTimerRef = useRef(null);
+
   // Handle incoming audio data from the mic
   const handleAudioData = useCallback((audioBlob) => {
     if (isConnected) {
@@ -34,11 +45,12 @@ const JamRoom = () => {
         socket.emit('audio-stream', {
           roomId,
           userId: socket.id,
-          audioData: buffer
+          audioData: buffer,
+          practiceStartTime: practiceStartTime // Include for chord comparison timing
         });
       });
     }
-  }, [isConnected, roomId]);
+  }, [isConnected, roomId, practiceStartTime]);
 
   const { isRecording, error, stream, startRecording, stopRecording } = useAudioCapture(handleAudioData);
 
@@ -96,7 +108,42 @@ const JamRoom = () => {
       }));
       // Also track in history for session summary
       setFeedbackHistory(prev => [...prev, { ...data, receivedAt: Date.now() }]);
+
+      // Track chord match results for practice mode
+      if (data.chordMatch) {
+        setLatestChordMatch(data.chordMatch);
+        setChordMatchHistory(prev => [...prev, data.chordMatch]);
+      }
     });
+
+    // Song practice events
+    socket.on('song-loaded', (data) => {
+      console.log('[SONG] Song loaded:', data.filename);
+      setSongData(data);
+    });
+
+    socket.on('song-removed', () => {
+      console.log('[SONG] Song removed');
+      setSongData(null);
+      setPracticeStartTime(null);
+      setPracticeElapsed(0);
+      setChordMatchHistory([]);
+      setLatestChordMatch(null);
+    });
+
+    socket.on('practice-start', ({ startTime }) => {
+      setPracticeStartTime(startTime);
+    });
+
+    socket.on('practice-stop', () => {
+      setPracticeStartTime(null);
+      setPracticeElapsed(0);
+    });
+
+    // Check if room already has a song loaded
+    fetchSongData(roomId).then(data => {
+      if (data) setSongData(data);
+    }).catch(() => {});
 
     return () => {
       socket.disconnect();
@@ -124,6 +171,25 @@ const JamRoom = () => {
     };
   }, [isRecording, sessionStartTime]);
 
+  // Practice elapsed timer — update practice position while recording with a song
+  useEffect(() => {
+    if (isRecording && practiceStartTime && songData) {
+      practiceTimerRef.current = setInterval(() => {
+        setPracticeElapsed((Date.now() - practiceStartTime) / 1000);
+      }, 200);
+    } else {
+      if (practiceTimerRef.current) {
+        clearInterval(practiceTimerRef.current);
+      }
+    }
+
+    return () => {
+      if (practiceTimerRef.current) {
+        clearInterval(practiceTimerRef.current);
+      }
+    };
+  }, [isRecording, practiceStartTime, songData]);
+
   const toggleRecording = () => {
     if (isRecording) {
       stopRecording();
@@ -132,14 +198,46 @@ const JamRoom = () => {
         const finalDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
         setSessionDuration(finalDuration);
       }
+      // Stop practice timer
+      if (songData) {
+        socket.emit('practice-stop', { roomId });
+        setPracticeStartTime(null);
+        setPracticeElapsed(0);
+      }
       // Show session summary after stopping
       setShowSummary(true);
     } else {
       // Reset history for new session
       setFeedbackHistory([]);
-      setSessionStartTime(Date.now());
+      setChordMatchHistory([]);
+      setLatestChordMatch(null);
+      const now = Date.now();
+      setSessionStartTime(now);
       setSessionDuration(0);
+      
+      // Start practice timer if song is loaded
+      if (songData) {
+        setPracticeStartTime(now);
+        setPracticeElapsed(0);
+        socket.emit('practice-start', { roomId, startTime: now });
+      }
+      
       startRecording();
+    }
+  };
+
+  const handleSongLoaded = (data) => {
+    setSongData(data);
+  };
+
+  const handleRemoveSong = async () => {
+    try {
+      await removeSong(roomId);
+      setSongData(null);
+      setChordMatchHistory([]);
+      setLatestChordMatch(null);
+    } catch (err) {
+      console.error('Failed to remove song:', err);
     }
   };
 
@@ -269,7 +367,24 @@ const JamRoom = () => {
                 <div className="visualizer-label">WAITING FOR AUDIO</div>
               )}
             </div>
+
+            {/* Song Upload — show when no song loaded and not recording */}
+            {!songData && !isRecording && (
+              <SongUploader roomId={roomId} onSongLoaded={handleSongLoaded} />
+            )}
           </div>
+
+          {/* Song Practice Panel — show when song is loaded */}
+          {songData && (
+            <SongPracticePanel
+              songData={songData}
+              practiceElapsed={practiceElapsed}
+              latestChordMatch={latestChordMatch}
+              chordMatchHistory={chordMatchHistory}
+              isRecording={isRecording}
+              onRemoveSong={handleRemoveSong}
+            />
+          )}
         </div>
 
         <div className="sidebar">
@@ -307,6 +422,8 @@ const JamRoom = () => {
         <SessionSummary
           feedbackHistory={feedbackHistory}
           sessionDuration={sessionDuration}
+          chordMatchHistory={chordMatchHistory}
+          songData={songData}
           onClose={handleCloseSummary}
           onBackToLobby={handleBackToLobby}
         />

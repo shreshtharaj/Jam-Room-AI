@@ -17,15 +17,36 @@ const path = require('path');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const { createProxyMiddleware } = require('http-proxy-middleware');
+const multer = require('multer');
 
 const { registerHealthRoutes } = require('./controllers/healthController');
 const { registerRoomRoutes } = require('./controllers/roomController');
+const { registerSongRoutes } = require('./controllers/songController');
 const { registerRoomHandlers } = require('./sockets/roomHandler');
+
+// ---- File Upload Config (multer) ----
+const uploadsDir = path.resolve(__dirname, '../data/uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+const upload = multer({
+  dest: uploadsDir,
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/flac', 'audio/mp3', 'audio/webm', 'audio/x-wav', 'audio/mp4'];
+    if (allowedTypes.includes(file.mimetype) || file.originalname.match(/\.(mp3|wav|ogg|flac|webm|m4a)$/i)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only audio files are allowed.'));
+    }
+  }
+});
 
 // ---- Express App (shared for API routes) ----
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(upload.single('audioFile')); // Global multer middleware for song uploads
 
 registerHealthRoutes(app);
 registerRoomRoutes(app);
@@ -84,6 +105,12 @@ if (httpsServer) {
 }
 
 registerRoomHandlers(io);
+
+// Register song routes (needs io for broadcasting)
+registerSongRoutes(app, io);
+if (httpsApp) {
+  registerSongRoutes(httpsApp, io);
+}
 
 // ---- Start Listening ----
 httpServer.listen(PORT, HOST, () => {

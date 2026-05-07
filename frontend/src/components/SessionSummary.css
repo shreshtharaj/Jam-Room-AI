@@ -201,6 +201,171 @@
   transform: translateY(-1px);
 }
 
+/* ── Song Practice Report ── */
+.ss-practice-report {
+  background: rgba(168, 85, 247, 0.05);
+  border: 1px solid rgba(168, 85, 247, 0.15);
+  border-radius: 16px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.ss-practice-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--secondary);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+}
+
+.ss-practice-song {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ss-practice-song-name {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.ss-practice-song-meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ss-practice-accuracy {
+  text-align: center;
+  padding: 0.8rem;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 12px;
+}
+
+.ss-practice-accuracy-value {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.ss-practice-accuracy-label {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+
+.ss-practice-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ss-practice-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ss-bar-segment {
+  transition: width 0.5s ease;
+}
+
+.ss-bar-segment.perfect { background: #10b981; }
+.ss-bar-segment.good { background: #f59e0b; }
+.ss-bar-segment.off-key { background: #ef4444; }
+
+.ss-practice-legend {
+  display: flex;
+  gap: 0.8rem;
+  justify-content: center;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ss-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ss-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ss-legend-dot.perfect { background: #10b981; }
+.ss-legend-dot.good { background: #f59e0b; }
+.ss-legend-dot.off-key { background: #ef4444; }
+
+.ss-practice-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.ss-match-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.ss-match-row.perfect {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.12);
+}
+
+.ss-match-row.good {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.12);
+}
+
+.ss-match-row.off-key {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.12);
+}
+
+.ss-match-expected {
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 40px;
+}
+
+.ss-match-arrow {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.ss-match-played {
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 40px;
+}
+
+.ss-match-status {
+  margin-left: auto;
+  font-size: 1rem;
+}
+
 /* ── Animations ── */
 @keyframes overlayFadeIn {
   from { opacity: 0; }
