@@ -1,4 +1,17 @@
-const API_BASE_URL = 'http://localhost:3001/api';
+// Auto-detect backend host and protocol.
+// On localhost: use http://localhost:3001 (secure context already)
+// On network: the HTTPS proxy at port 3444 serves both the app AND the API,
+//             so use the same origin (same host + port as the page).
+const BACKEND_HOST = window.location.hostname || 'localhost';
+const isLocalhost = BACKEND_HOST === 'localhost' || BACKEND_HOST === '127.0.0.1';
+
+let API_BASE_URL;
+if (isLocalhost) {
+  API_BASE_URL = 'http://localhost:3001/api';
+} else {
+  // On network, the page is served from the HTTPS proxy — API is on the same origin
+  API_BASE_URL = `${window.location.protocol}//${window.location.host}/api`;
+}
 
 /**
  * Creates a new room

@@ -13,17 +13,15 @@ const axios = require('axios');
 const FormData = require('form-data');
 
 const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8002';
-const CHUNKS_BEFORE_ANALYSIS = 5; // ~1.25 seconds at 250ms per chunk
-const MAX_WINDOW_CHUNKS = 40;     // Keep init + last ~10 seconds of audio max
+const CHUNKS_BEFORE_ANALYSIS = 5;       // ~1.25 seconds at 250ms per chunk
+const MAX_BUFFER_BYTES = 2 * 1024 * 1024; // Reset buffer after ~2MB to prevent timeouts
 
 // Per-socket audio buffer store
-// Each entry: { initSegment: Buffer|null, chunks: Buffer[] }
 const userAudioBuffers = {};
 
 /**
  * Ensure audioData is a proper Node.js Buffer regardless of
- * what format Socket.io delivers (Buffer, ArrayBuffer, Uint8Array,
- * or the serialized { type: 'Buffer', data: [...] } object).
+ * what format Socket.io delivers.
  */
 const toBuffer = (audioData) => {
   if (Buffer.isBuffer(audioData)) return audioData;
@@ -39,49 +37,40 @@ const toBuffer = (audioData) => {
  * Buffers an incoming audio chunk and triggers analysis
  * once enough chunks have accumulated.
  *
- * Uses a sliding window approach: keeps the init segment (first chunk
- * with WebM EBML headers) + the most recent MAX_WINDOW_CHUNKS to keep
- * the payload size manageable during long sessions.
- *
- * @param {string} userId - The socket/user ID
- * @param {*} audioData - Raw audio chunk (webm/opus)
- * @returns {object|null} Analysis result from Python, or null if still buffering
+ * Uses cumulative buffering (required for valid WebM) but resets
+ * the buffer when it exceeds MAX_BUFFER_BYTES to prevent timeouts.
  */
 const bufferAndAnalyze = async (userId, audioData) => {
   if (!userId || !audioData) return null;
 
   if (!userAudioBuffers[userId]) {
-    userAudioBuffers[userId] = { initSegment: null, chunks: [], totalCount: 0 };
+    userAudioBuffers[userId] = { chunks: [], totalCount: 0, totalBytes: 0 };
   }
 
   const chunk = toBuffer(audioData);
   const store = userAudioBuffers[userId];
 
-  // First chunk contains the WebM EBML/Segment init headers — save separately
-  if (!store.initSegment) {
-    store.initSegment = chunk;
-  }
-
   store.chunks.push(chunk);
   store.totalCount++;
+  store.totalBytes += chunk.length;
 
-  // Trim to sliding window — keep init segment + recent chunks
-  if (store.chunks.length > MAX_WINDOW_CHUNKS) {
-    store.chunks = store.chunks.slice(-MAX_WINDOW_CHUNKS);
+  // If buffer is getting too large, reset — keep only the latest init segment
+  // (first chunk of next recording cycle will be a fresh init segment)
+  if (store.totalBytes > MAX_BUFFER_BYTES) {
+    console.log(`[AUDIO] User ${userId.substring(0, 6)}: buffer reset (${store.totalBytes} bytes exceeded limit)`);
+    store.chunks = [chunk]; // Start fresh from current chunk
+    store.totalBytes = chunk.length;
   }
 
-  console.log(`[AUDIO] User ${userId.substring(0, 6)}: chunk #${store.totalCount} (${chunk.length} bytes, window: ${store.chunks.length})`);
+  console.log(`[AUDIO] User ${userId.substring(0, 6)}: chunk #${store.totalCount} (${chunk.length} bytes, buffer: ${store.totalBytes} bytes)`);
 
   // Trigger analysis every CHUNKS_BEFORE_ANALYSIS chunks
   if (store.totalCount % CHUNKS_BEFORE_ANALYSIS !== 0) {
     return null;
   }
 
-  // Build payload: init segment + recent window of chunks
-  const windowChunks = store.chunks[0] === store.initSegment
-    ? store.chunks
-    : [store.initSegment, ...store.chunks];
-  const bufferToAnalyze = Buffer.concat(windowChunks);
+  // Build a cumulative WebM stream from all buffered chunks
+  const bufferToAnalyze = Buffer.concat(store.chunks);
 
   console.log(`[AUDIO] User ${userId.substring(0, 6)}: sending ${bufferToAnalyze.length} bytes to Python`);
 

@@ -6,3 +6,4 @@ backend-python/venv/
 backend-python/env/
 .env
 .DS_Store
+certs/
