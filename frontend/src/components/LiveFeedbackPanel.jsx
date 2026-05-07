@@ -31,6 +31,10 @@ const KEY_CHORDS = {
   'B Minor': ['Bm', 'C#dim', 'D', 'Em', 'F#m', 'G'],
 };
 
+const INSTRUMENT_EMOJI = {
+  Guitar: '🎸', Vocals: '🎤', Bass: '🎸', Drums: '🥁', Keys: '🎹'
+};
+
 /**
  * Get tempo category label from BPM value
  */
@@ -45,30 +49,85 @@ const getTempoLabel = (bpm) => {
 };
 
 /**
- * LiveFeedbackPanel
- * Displays real-time AI analysis results in a premium dashboard.
+ * LiveFeedbackPanel — Unified Room-Level AI Feedback
  * 
+ * Shows aggregated analysis from ALL users in the room so everyone
+ * sees the same consistent feedback dashboard.
+ *
  * Props:
- *  - feedback: { dominant_pitch, bpm, onset_strength, key, confidence, tip }
- *  - isRecording: boolean — whether the user is currently recording
+ *  - allFeedback: { [userId]: { dominant_pitch, bpm, onset_strength, key, confidence, tip } }
+ *  - participants: [{ id, name, instrument }]
+ *  - isRecording: boolean
+ *  - localUserId: string
  */
-const LiveFeedbackPanel = ({ feedback, isRecording }) => {
-  const hasFeedback = feedback && feedback.dominant_pitch;
+const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, localUserId }) => {
+
+  // Collect all active feedback entries with participant info
+  const feedbackEntries = useMemo(() => {
+    return Object.entries(allFeedback)
+      .map(([userId, fb]) => {
+        const participant = participants.find(p => p.id === userId);
+        return {
+          userId,
+          name: participant?.name || `User ${userId.substring(0, 4)}`,
+          instrument: participant?.instrument || 'Unknown',
+          ...fb
+        };
+      })
+      .filter(fb => fb.dominant_pitch); // Only include entries that have data
+  }, [allFeedback, participants]);
+
+  const hasFeedback = feedbackEntries.length > 0;
+
+  // Aggregate room-level stats
+  const roomStats = useMemo(() => {
+    if (!hasFeedback) return null;
+
+    // Average BPM across all users
+    const bpms = feedbackEntries.map(f => f.bpm).filter(b => b > 0);
+    const avgBpm = bpms.length > 0 ? bpms.reduce((a, b) => a + b, 0) / bpms.length : 0;
+
+    // Dominant key — pick the one with highest confidence
+    let bestKey = 'Unknown';
+    let bestConfidence = 0;
+    feedbackEntries.forEach(f => {
+      if (f.key && f.key !== 'Unknown' && (f.confidence || 0) > bestConfidence) {
+        bestKey = f.key;
+        bestConfidence = f.confidence || 0;
+      }
+    });
+
+    // Aggregate energy — max across all users
+    const energies = feedbackEntries.map(f => (f.onset_strength?.[1] || 0));
+    const peakEnergy = Math.max(...energies, 0);
+
+    return { avgBpm, bestKey, bestConfidence, peakEnergy };
+  }, [feedbackEntries, hasFeedback]);
 
   const energyPercent = useMemo(() => {
-    if (!feedback || !feedback.onset_strength) return 0;
-    return Math.min((feedback.onset_strength[1] || 0) * 100, 100);
-  }, [feedback]);
+    if (!roomStats) return 0;
+    return Math.min(roomStats.peakEnergy * 100, 100);
+  }, [roomStats]);
 
   const chords = useMemo(() => {
-    if (!feedback || !feedback.key || feedback.key === 'Unknown') return [];
-    return KEY_CHORDS[feedback.key] || [];
-  }, [feedback]);
+    if (!roomStats || !roomStats.bestKey || roomStats.bestKey === 'Unknown') return [];
+    return KEY_CHORDS[roomStats.bestKey] || [];
+  }, [roomStats]);
 
   const tempoLabel = useMemo(() => {
-    if (!feedback) return '';
-    return getTempoLabel(feedback.bpm);
-  }, [feedback]);
+    if (!roomStats) return '';
+    return getTempoLabel(roomStats.avgBpm);
+  }, [roomStats]);
+
+  // Pick the best tip from any user's feedback
+  const bestTip = useMemo(() => {
+    if (!hasFeedback) return null;
+    // Prefer tips from entries with higher confidence
+    const sorted = [...feedbackEntries]
+      .filter(f => f.tip)
+      .sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
+    return sorted[0]?.tip || null;
+  }, [feedbackEntries, hasFeedback]);
 
   // Waiting state — no feedback yet
   if (!hasFeedback) {
@@ -91,38 +150,31 @@ const LiveFeedbackPanel = ({ feedback, isRecording }) => {
 
   return (
     <div className="live-feedback-panel">
-      {/* ── Current Note / Pitch ── */}
-      <div className="lfp-note-display">
-        <div className={`lfp-note-circle ${isRecording ? 'active' : ''}`}>
-          <div className="lfp-note-inner">
-            <span className="lfp-note-value">
-              {feedback.dominant_pitch !== 'N/A' ? feedback.dominant_pitch.replace(/\d/, '') : '—'}
-            </span>
-            <span className="lfp-note-label">
-              {feedback.dominant_pitch !== 'N/A' ? feedback.dominant_pitch.match(/\d/)?.[0] || '' : ''}
-            </span>
+
+      {/* ── Per-User Pitch Cards ── */}
+      <div className="lfp-user-pitches">
+        {feedbackEntries.map((fb) => (
+          <div key={fb.userId} className={`lfp-user-pitch-card ${fb.userId === localUserId ? 'is-local' : ''}`}>
+            <div className="lfp-user-pitch-avatar">
+              {INSTRUMENT_EMOJI[fb.instrument] || '🎵'}
+            </div>
+            <div className="lfp-user-pitch-info">
+              <div className="lfp-user-pitch-name">{fb.name}</div>
+              <div className="lfp-user-pitch-instrument">{fb.instrument}</div>
+            </div>
+            <div className="lfp-user-pitch-note">
+              {fb.dominant_pitch !== 'N/A' ? fb.dominant_pitch : '—'}
+            </div>
           </div>
-        </div>
-        <div className="lfp-note-details">
-          <div className="lfp-note-title">Detected Pitch</div>
-          <div className="lfp-note-name">
-            {feedback.dominant_pitch !== 'N/A' ? feedback.dominant_pitch : 'No pitch detected'}
-          </div>
-          <div className="lfp-confidence-bar">
-            <div 
-              className="lfp-confidence-fill" 
-              style={{ width: `${(feedback.confidence || 0) * 100}%` }}
-            />
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* ── BPM + Energy Metrics ── */}
+      {/* ── Room BPM + Energy ── */}
       <div className="lfp-metrics-row">
         <div className="lfp-metric">
           <div className="lfp-metric-icon">🥁</div>
-          <div className="lfp-metric-value">{feedback.bpm > 0 ? feedback.bpm : '—'}</div>
-          <div className="lfp-metric-label">BPM</div>
+          <div className="lfp-metric-value">{roomStats.avgBpm > 0 ? Math.round(roomStats.avgBpm * 10) / 10 : '—'}</div>
+          <div className="lfp-metric-label">Room BPM</div>
           {tempoLabel && <div className="lfp-metric-sub">{tempoLabel}</div>}
         </div>
         <div className="lfp-metric">
@@ -135,24 +187,24 @@ const LiveFeedbackPanel = ({ feedback, isRecording }) => {
         </div>
       </div>
 
-      {/* ── Key Display ── */}
+      {/* ── Unified Key Detection ── */}
       <div className="lfp-key-section">
         <div className="lfp-key-icon">🎼</div>
         <div className="lfp-key-info">
-          <div className="lfp-key-label">Detected Key</div>
+          <div className="lfp-key-label">Room Key</div>
           <div className="lfp-key-value">
-            {feedback.key !== 'Unknown' ? feedback.key : 'Detecting...'}
+            {roomStats.bestKey !== 'Unknown' ? roomStats.bestKey : 'Detecting...'}
           </div>
         </div>
         <div className="lfp-key-confidence">
-          {feedback.confidence ? `${Math.round(feedback.confidence * 100)}%` : '—'}
+          {roomStats.bestConfidence ? `${Math.round(roomStats.bestConfidence * 100)}%` : '—'}
         </div>
       </div>
 
       {/* ── Energy Meter ── */}
       <div className="lfp-energy">
         <div className="lfp-energy-header">
-          <span className="lfp-energy-label">Energy Level</span>
+          <span className="lfp-energy-label">Room Energy</span>
           <span className="lfp-energy-value">{Math.round(energyPercent)}%</span>
         </div>
         <div className="lfp-energy-track">
@@ -178,10 +230,10 @@ const LiveFeedbackPanel = ({ feedback, isRecording }) => {
       )}
 
       {/* ── AI Tip ── */}
-      {feedback.tip && (
+      {bestTip && (
         <div className="lfp-tip">
           <div className="lfp-tip-icon">✨</div>
-          <div className="lfp-tip-text">{feedback.tip}</div>
+          <div className="lfp-tip-text">{bestTip}</div>
         </div>
       )}
     </div>

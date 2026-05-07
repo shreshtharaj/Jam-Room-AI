@@ -4,114 +4,74 @@
   gap: 1.2rem;
 }
 
-/* ── Current Note Display ── */
-.lfp-note-display {
+/* ── Per-User Pitch Cards ── */
+.lfp-user-pitches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lfp-user-pitch-card {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 1.2rem;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
   background: rgba(0, 0, 0, 0.25);
-  border-radius: 16px;
-  border: 1px solid rgba(99, 102, 241, 0.1);
-  position: relative;
-  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  transition: border-color 0.3s ease, background 0.3s ease;
 }
 
-.lfp-note-display::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.08), transparent 70%);
-  pointer-events: none;
+.lfp-user-pitch-card.is-local {
+  border-color: rgba(99, 102, 241, 0.25);
+  background: rgba(99, 102, 241, 0.06);
 }
 
-.lfp-note-circle {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--primary) 0deg,
-    var(--secondary) 120deg,
-    var(--primary) 240deg,
-    var(--primary) 360deg
-  );
-  padding: 3px;
-  flex-shrink: 0;
-  animation: noteGlow 3s ease-in-out infinite;
-  position: relative;
-  z-index: 1;
+.lfp-user-pitch-card:hover {
+  border-color: rgba(99, 102, 241, 0.2);
 }
 
-.lfp-note-circle.active {
-  animation: noteGlow 1.5s ease-in-out infinite, notePulse 0.8s ease-in-out infinite;
-}
-
-.lfp-note-inner {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--bg-dark);
+.lfp-user-pitch-avatar {
+  font-size: 1.3rem;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 10px;
+  flex-shrink: 0;
 }
 
-.lfp-note-value {
-  font-family: 'Outfit', sans-serif;
-  font-size: 1.4rem;
-  font-weight: 800;
-  color: #fff;
-  line-height: 1;
-}
-
-.lfp-note-label {
-  font-size: 0.55rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  margin-top: 2px;
-}
-
-.lfp-note-details {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+.lfp-user-pitch-info {
   flex: 1;
-  z-index: 1;
+  min-width: 0;
 }
 
-.lfp-note-title {
-  font-size: 0.7rem;
+.lfp-user-pitch-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lfp-user-pitch-instrument {
+  font-size: 0.65rem;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.5px;
 }
 
-.lfp-note-name {
+.lfp-user-pitch-note {
   font-family: 'Outfit', sans-serif;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.lfp-confidence-bar {
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: 2px;
-}
-
-.lfp-confidence-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary), var(--secondary));
-  border-radius: 2px;
-  transition: width 0.4s ease-out;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-align: right;
+  min-width: 48px;
+  letter-spacing: -0.5px;
 }
 
 /* ── Metrics Row ── */

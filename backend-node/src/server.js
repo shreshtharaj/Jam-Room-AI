@@ -36,6 +36,7 @@ registerRoomHandlers(io);
 
 // ---- Start Listening ----
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`Node Server running on port ${PORT}`);
+const HOST = '0.0.0.0'; // Bind to all interfaces for cross-device access
+server.listen(PORT, HOST, () => {
+  console.log(`Node Server running on http://${HOST}:${PORT}`);
 });
