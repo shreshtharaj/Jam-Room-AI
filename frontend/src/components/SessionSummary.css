@@ -366,6 +366,180 @@
   font-size: 1rem;
 }
 
+/* ── Group Synergy Card ── */
+.ss-synergy-card {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(168, 85, 247, 0.08));
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  border-radius: 16px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.ss-synergy-header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.ss-synergy-icon { font-size: 1.8rem; }
+
+.ss-synergy-info { flex: 1; }
+
+.ss-synergy-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ss-synergy-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ss-synergy-score {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.ss-synergy-score.high { color: #10b981; }
+.ss-synergy-score.mid { color: #f59e0b; }
+.ss-synergy-score.low { color: #ef4444; }
+
+.ss-synergy-bar-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ss-synergy-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+  border-radius: 4px;
+  transition: width 1s ease;
+}
+
+.ss-synergy-detail {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ss-synergy-detail strong {
+  color: var(--text-main);
+}
+
+/* ── Individual Performance Section ── */
+.ss-individual-section {
+  margin-bottom: 1.5rem;
+}
+
+.ss-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--secondary);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+  margin-bottom: 0.8rem;
+}
+
+.ss-individual-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ss-individual-card {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ss-ind-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ss-ind-emoji { font-size: 1.5rem; }
+
+.ss-ind-info { flex: 1; }
+
+.ss-ind-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ss-ind-instrument {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ss-ind-score {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.ss-ind-score.high { color: #10b981; }
+.ss-ind-score.mid { color: #f59e0b; }
+.ss-ind-score.low { color: #ef4444; }
+
+.ss-ind-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ss-ind-counts {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.ss-ind-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.ss-ind-count.perfect { color: #10b981; }
+.ss-ind-count.good { color: #f59e0b; }
+.ss-ind-count.off-key { color: #ef4444; }
+
+.ss-ind-missed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+}
+
+.ss-ind-missed-label {
+  color: var(--text-muted);
+}
+
+.ss-ind-missed-chord {
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  font-weight: 600;
+}
+
 /* ── Animations ── */
 @keyframes overlayFadeIn {
   from { opacity: 0; }

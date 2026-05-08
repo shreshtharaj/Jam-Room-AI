@@ -75,22 +75,18 @@
   animation: fadeInLeft 0.8s ease-out;
 }
 
-.controls-panel {
-  padding: 2rem;
+/* Compact record control bar — always visible at top */
+.record-control-bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-  text-align: center;
-  min-height: 300px;
-  position: relative;
-  overflow: hidden;
+  gap: 1.2rem;
+  padding: 1rem 1.5rem;
 }
 
-.record-btn {
-  width: 80px;
-  height: 80px;
+.record-control-bar .record-btn {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--primary), #818cf8);
   color: white;
@@ -100,30 +96,61 @@
   box-shadow: 0 0 20px var(--primary-glow);
   position: relative;
   z-index: 2;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.record-btn:hover {
-  transform: scale(1.05);
+.record-control-bar .record-btn:hover {
+  transform: scale(1.08);
   box-shadow: 0 0 30px var(--primary-glow);
 }
 
-.record-btn.recording {
+.record-control-bar .record-btn.recording {
   background: linear-gradient(135deg, var(--danger), #f87171);
   box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
   animation: pulse 1.5s infinite;
 }
 
-.record-btn svg {
-  width: 32px;
-  height: 32px;
+.record-control-bar .record-btn svg {
+  width: 24px;
+  height: 24px;
   fill: currentColor;
+}
+
+.record-control-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.record-control-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.record-control-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.record-error {
+  margin-left: auto;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+/* Visualizer panel — compact */
+.visualizer-panel {
+  padding: 0.8rem;
 }
 
 .visualizer-wrapper {
   width: 100%;
-  height: 140px;
+  height: 100px;
   position: relative;
-  border-radius: 16px;
+  border-radius: 12px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(99, 102, 241, 0.1);

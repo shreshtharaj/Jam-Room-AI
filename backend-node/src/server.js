@@ -46,7 +46,6 @@ const upload = multer({
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(upload.single('audioFile')); // Global multer middleware for song uploads
 
 registerHealthRoutes(app);
 registerRoomRoutes(app);
@@ -68,23 +67,14 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     cert: fs.readFileSync(certPath),
   };
 
-  // Separate Express app for HTTPS that proxies Vite + serves API
+  // Separate Express app for HTTPS that serves API + proxies Vite
   httpsApp = express();
   httpsApp.use(cors());
   httpsApp.use(express.json());
 
+  // Register ALL API routes FIRST (before the Vite proxy catch-all)
   registerHealthRoutes(httpsApp);
   registerRoomRoutes(httpsApp);
-
-  // Proxy everything else to Vite dev server (for serving the React app over HTTPS)
-  httpsApp.use(
-    '/',
-    createProxyMiddleware({
-      target: 'http://localhost:5173',
-      changeOrigin: true,
-      ws: true, // proxy websockets (Vite HMR)
-    })
-  );
 
   httpsServer = https.createServer(sslOptions, httpsApp);
   console.log('[INIT] HTTPS enabled for network/mobile access');
@@ -107,9 +97,19 @@ if (httpsServer) {
 registerRoomHandlers(io);
 
 // Register song routes (needs io for broadcasting)
-registerSongRoutes(app, io);
+registerSongRoutes(app, io, upload);
 if (httpsApp) {
-  registerSongRoutes(httpsApp, io);
+  registerSongRoutes(httpsApp, io, upload);
+
+  // Vite proxy MUST be last — it catches all unmatched routes
+  httpsApp.use(
+    '/',
+    createProxyMiddleware({
+      target: 'http://localhost:5173',
+      changeOrigin: true,
+      ws: true, // proxy websockets (Vite HMR)
+    })
+  );
 }
 
 // ---- Start Listening ----

@@ -83,7 +83,13 @@
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-/* ── Current Chord Section ── */
+/* ── Chord Display (Current + Upcoming) ── */
+.spp-chord-display {
+  display: flex;
+  gap: 1rem;
+  align-items: stretch;
+}
+
 .spp-current-section {
   display: flex;
   align-items: center;
@@ -93,6 +99,7 @@
   background: rgba(0, 0, 0, 0.3);
   border-radius: 16px;
   border: 1px solid rgba(99, 102, 241, 0.1);
+  flex: 1;
 }
 
 .spp-current-chord-area {
@@ -151,20 +158,79 @@
   75% { transform: translateX(-2px); }
 }
 
-.spp-next-chord {
+/* ── Upcoming Chords Queue ── */
+.spp-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.8rem;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 12px;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  min-width: 120px;
+}
+
+.spp-upcoming-label {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+
+.spp-upcoming-chords {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.spp-upcoming-chord {
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.06);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  transition: all 0.3s;
+}
+
+.spp-upcoming-chord.next {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.25);
+  color: var(--text-main);
+  font-size: 1rem;
+}
+
+/* ── Error Indicator ── */
+.spp-error-indicator {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 10px;
+  animation: slideIn 0.3s ease;
 }
 
-.spp-next-label {
-  color: var(--text-muted);
+@keyframes slideIn {
+  0% { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
-.spp-next-value {
-  color: rgba(99, 102, 241, 0.8);
-  font-weight: 600;
+.spp-error-icon {
+  font-size: 1rem;
+}
+
+.spp-error-text {
+  font-size: 0.8rem;
+  color: #fca5a5;
+}
+
+.spp-error-text strong {
+  color: #f87171;
 }
 
 /* ── Match Status Badge ── */
@@ -198,9 +264,7 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-.spp-match-emoji {
-  font-size: 1.3rem;
-}
+.spp-match-emoji { font-size: 1.3rem; }
 
 .spp-match-label {
   font-size: 0.7rem;
@@ -239,6 +303,114 @@
   font-weight: 600;
 }
 
+/* ── Per-User Accuracy Cards ── */
+.spp-user-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.spp-user-cards-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.spp-user-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+
+.spp-user-card {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: all 0.3s;
+}
+
+.spp-user-card.you {
+  border-color: rgba(99, 102, 241, 0.25);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.spp-user-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spp-user-emoji {
+  font-size: 1.3rem;
+}
+
+.spp-user-card-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.spp-user-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.spp-user-instrument {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.spp-user-score {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.spp-user-score.high { color: #10b981; }
+.spp-user-score.mid { color: #f59e0b; }
+.spp-user-score.low { color: #ef4444; }
+
+/* Stacked bar chart */
+.spp-user-bar {
+  display: flex;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.spp-bar-segment {
+  height: 100%;
+  transition: width 0.5s ease;
+}
+
+.spp-bar-segment.perfect { background: #10b981; }
+.spp-bar-segment.good { background: #f59e0b; }
+.spp-bar-segment.off-key { background: #ef4444; }
+
+/* Count badges */
+.spp-user-counts {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.spp-count {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.spp-count.perfect { color: #10b981; }
+.spp-count.good { color: #f59e0b; }
+.spp-count.off-key { color: #ef4444; }
+
 /* ── Scrolling Chord Timeline ── */
 .spp-timeline-wrapper {
   position: relative;
@@ -252,19 +424,9 @@
   scroll-behavior: smooth;
 }
 
-.spp-timeline::-webkit-scrollbar {
-  height: 4px;
-}
-
-.spp-timeline::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 2px;
-}
-
-.spp-timeline::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.3);
-  border-radius: 2px;
-}
+.spp-timeline::-webkit-scrollbar { height: 4px; }
+.spp-timeline::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 2px; }
+.spp-timeline::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.3); border-radius: 2px; }
 
 .spp-chord-block {
   flex-shrink: 0;
@@ -284,9 +446,7 @@
   transform: scaleY(1.1);
 }
 
-.spp-chord-block.past {
-  opacity: 0.4;
-}
+.spp-chord-block.past { opacity: 0.4; }
 
 .spp-chord-block.matched-perfect {
   background: rgba(16, 185, 129, 0.15);

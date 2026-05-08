@@ -35,6 +35,8 @@ const JamRoom = () => {
   const [practiceElapsed, setPracticeElapsed] = useState(0);
   const [latestChordMatch, setLatestChordMatch] = useState(null);
   const [chordMatchHistory, setChordMatchHistory] = useState([]);
+  const [userAccuracies, setUserAccuracies] = useState({});
+  const [practiceSummary, setPracticeSummary] = useState(null);
   const practiceTimerRef = useRef(null);
 
   // Handle incoming audio data from the mic
@@ -112,7 +114,18 @@ const JamRoom = () => {
       // Track chord match results for practice mode
       if (data.chordMatch) {
         setLatestChordMatch(data.chordMatch);
-        setChordMatchHistory(prev => [...prev, data.chordMatch]);
+        setChordMatchHistory(prev => [...prev, { ...data.chordMatch, userId: data.userId }]);
+      }
+      // Track per-user accuracy
+      if (data.userAccuracy) {
+        setUserAccuracies(prev => ({
+          ...prev,
+          [data.userId]: {
+            ...data.userAccuracy,
+            username: data.username || 'Unknown',
+            instrument: data.instrument || 'Unknown'
+          }
+        }));
       }
     });
 
@@ -129,6 +142,7 @@ const JamRoom = () => {
       setPracticeElapsed(0);
       setChordMatchHistory([]);
       setLatestChordMatch(null);
+      setUserAccuracies({});
     });
 
     socket.on('practice-start', ({ startTime }) => {
@@ -138,6 +152,11 @@ const JamRoom = () => {
     socket.on('practice-stop', () => {
       setPracticeStartTime(null);
       setPracticeElapsed(0);
+    });
+
+    socket.on('practice-summary', (summary) => {
+      console.log('[PRACTICE] Received practice summary:', summary);
+      setPracticeSummary(summary);
     });
 
     // Check if room already has a song loaded
@@ -211,6 +230,8 @@ const JamRoom = () => {
       setFeedbackHistory([]);
       setChordMatchHistory([]);
       setLatestChordMatch(null);
+      setUserAccuracies({});
+      setPracticeSummary(null);
       const now = Date.now();
       setSessionStartTime(now);
       setSessionDuration(0);
@@ -341,14 +362,8 @@ const JamRoom = () => {
 
       <div className="main-content">
         <div className="stage-area">
-          <div className="controls-panel glass-panel">
-            <h2>Your Stage</h2>
-            <p style={{ color: 'var(--text-muted)' }}>
-              {isRecording ? 'Broadcasting live to the room...' : 'Ready to jam? Start capturing audio.'}
-            </p>
-            
-            {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
-
+          {/* Compact Record Control — always visible */}
+          <div className="record-control-bar glass-panel">
             <button 
               className={`record-btn ${isRecording ? 'recording' : ''}`}
               onClick={toggleRecording}
@@ -360,19 +375,31 @@ const JamRoom = () => {
                 <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
               )}
             </button>
+            <div className="record-control-info">
+              <span className="record-control-title">
+                {isRecording ? 'Broadcasting Live...' : 'Ready to Jam'}
+              </span>
+              <span className="record-control-sub">
+                {isRecording ? 'Click to stop' : 'Click to start capturing audio'}
+              </span>
+            </div>
+            {error && <span className="record-error">{error}</span>}
+          </div>
 
+          {/* Visualizer */}
+          <div className="visualizer-panel glass-panel">
             <div className="visualizer-wrapper">
               <AudioVisualizer stream={stream} isActive={isRecording} />
               {!isRecording && (
                 <div className="visualizer-label">WAITING FOR AUDIO</div>
               )}
             </div>
-
-            {/* Song Upload — show when no song loaded and not recording */}
-            {!songData && !isRecording && (
-              <SongUploader roomId={roomId} onSongLoaded={handleSongLoaded} />
-            )}
           </div>
+
+          {/* Song Upload — show when no song loaded and not recording */}
+          {!songData && !isRecording && (
+            <SongUploader roomId={roomId} onSongLoaded={handleSongLoaded} />
+          )}
 
           {/* Song Practice Panel — show when song is loaded */}
           {songData && (
@@ -381,8 +408,11 @@ const JamRoom = () => {
               practiceElapsed={practiceElapsed}
               latestChordMatch={latestChordMatch}
               chordMatchHistory={chordMatchHistory}
+              userAccuracies={userAccuracies}
+              participants={participants}
               isRecording={isRecording}
               onRemoveSong={handleRemoveSong}
+              localUserId={socket.id}
             />
           )}
         </div>
@@ -424,6 +454,9 @@ const JamRoom = () => {
           sessionDuration={sessionDuration}
           chordMatchHistory={chordMatchHistory}
           songData={songData}
+          practiceSummary={practiceSummary}
+          userAccuracies={userAccuracies}
+          participants={participants}
           onClose={handleCloseSummary}
           onBackToLobby={handleBackToLobby}
         />

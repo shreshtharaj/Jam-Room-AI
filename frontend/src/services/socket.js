@@ -1,16 +1,23 @@
 import { io } from 'socket.io-client';
 
 // Auto-detect backend host and protocol.
-// On localhost: connect to http://localhost:3001
-// On network (mobile): connect to same origin (HTTPS proxy at port 3444)
+// On localhost: connect to http://localhost:3001 (Node HTTP)
+// On network (mobile): connect to https://<ip>:3444 (Node HTTPS)
 const BACKEND_HOST = window.location.hostname || 'localhost';
 const isLocalhost = BACKEND_HOST === 'localhost' || BACKEND_HOST === '127.0.0.1';
 
 const URL = isLocalhost
   ? 'http://localhost:3001'
-  : `${window.location.protocol}//${window.location.host}`;
+  : `https://${BACKEND_HOST}:3444`;
+
+console.log('[SOCKET] Connecting to:', URL);
 
 export const socket = io(URL, {
   autoConnect: false,
-  rejectUnauthorized: false
+  rejectUnauthorized: false,
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
+  timeout: 10000,
 });

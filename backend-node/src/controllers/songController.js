@@ -34,10 +34,10 @@ const clearSongData = (roomId) => {
   delete roomSongData[roomId];
 };
 
-const registerSongRoutes = (app, io) => {
+const registerSongRoutes = (app, io, upload) => {
 
   // Upload and analyze a song for a room
-  app.post('/api/rooms/:roomId/song', async (req, res) => {
+  app.post('/api/rooms/:roomId/song', upload.single('audioFile'), async (req, res) => {
     const { roomId } = req.params;
 
     if (!req.file) {

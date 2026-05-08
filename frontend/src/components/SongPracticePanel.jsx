@@ -1,33 +1,30 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import './SongPracticePanel.css';
 
-/**
- * Format seconds to mm:ss
- */
 const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
 
+const INSTRUMENT_EMOJI = {
+  'Guitar': '🎸', 'Bass': '🎸', 'Vocals': '🎤',
+  'Drums': '🥁', 'Keys': '🎹', 'Unknown': '🎵'
+};
+
 /**
- * SongPracticePanel — Scrolling chord timeline with live comparison.
- *
- * Props:
- *  - songData: { filename, chords: [{time, duration, chord}], key, bpm, duration }
- *  - practiceElapsed: number — seconds since practice started
- *  - latestChordMatch: { expected, played, status } | null
- *  - chordMatchHistory: array of { expected, played, status, elapsed }
- *  - isRecording: boolean
- *  - onRemoveSong: function
+ * SongPracticePanel — Enhanced with upcoming chords, per-user accuracy, and error indicators.
  */
 const SongPracticePanel = ({
   songData,
   practiceElapsed = 0,
   latestChordMatch,
   chordMatchHistory = [],
+  userAccuracies = {},
+  participants = [],
   isRecording,
-  onRemoveSong
+  onRemoveSong,
+  localUserId
 }) => {
   const timelineRef = useRef(null);
   const [matchFlash, setMatchFlash] = useState(null);
@@ -41,7 +38,7 @@ const SongPracticePanel = ({
     }
   }, [latestChordMatch]);
 
-  // Auto-scroll the chord timeline to keep current position in view
+  // Auto-scroll the chord timeline
   useEffect(() => {
     if (timelineRef.current && isRecording && songData) {
       const progress = practiceElapsed / songData.duration;
@@ -59,11 +56,14 @@ const SongPracticePanel = ({
   }, [songData, practiceElapsed]);
 
   const currentChord = currentChordIndex >= 0 ? songData.chords[currentChordIndex] : null;
-  const nextChord = currentChordIndex >= 0 && currentChordIndex + 1 < songData.chords.length
-    ? songData.chords[currentChordIndex + 1]
-    : null;
 
-  // Calculate overall accuracy
+  // Upcoming chords (next 4)
+  const upcomingChords = useMemo(() => {
+    if (!songData?.chords || currentChordIndex < 0) return [];
+    return songData.chords.slice(currentChordIndex + 1, currentChordIndex + 5);
+  }, [songData, currentChordIndex]);
+
+  // Overall accuracy
   const accuracy = useMemo(() => {
     if (chordMatchHistory.length === 0) return null;
     const validMatches = chordMatchHistory.filter(m => m.status !== 'unknown');
@@ -76,7 +76,6 @@ const SongPracticePanel = ({
 
   const progressPercent = songData ? Math.min((practiceElapsed / songData.duration) * 100, 100) : 0;
 
-  // Status badge config
   const statusConfig = {
     'perfect': { emoji: '🎯', label: 'Perfect!', className: 'perfect' },
     'good': { emoji: '👍', label: 'Good', className: 'good' },
@@ -112,37 +111,91 @@ const SongPracticePanel = ({
         </div>
       </div>
 
-      {/* Current Chord Display */}
-      <div className="spp-current-section">
-        <div className="spp-current-chord-area">
-          <div className="spp-current-label">Now Playing</div>
-          <div className={`spp-current-chord ${matchFlash ? `flash-${matchFlash.status}` : ''}`}>
-            {currentChord ? currentChord.chord : (isRecording ? '...' : 'Press Record')}
+      {/* Current Chord + Upcoming Queue */}
+      <div className="spp-chord-display">
+        <div className="spp-current-section">
+          <div className="spp-current-chord-area">
+            <div className="spp-current-label">NOW PLAYING</div>
+            <div className={`spp-current-chord ${matchFlash ? `flash-${matchFlash.status}` : ''}`}>
+              {currentChord ? currentChord.chord : (isRecording ? '...' : 'Press Record')}
+            </div>
           </div>
-          {nextChord && (
-            <div className="spp-next-chord">
-              <span className="spp-next-label">Next:</span>
-              <span className="spp-next-value">{nextChord.chord}</span>
+
+          {/* Match Status Badge */}
+          {matchFlash && matchFlash.status !== 'unknown' && (
+            <div className={`spp-match-badge ${statusConfig[matchFlash.status].className}`}>
+              <span className="spp-match-emoji">{statusConfig[matchFlash.status].emoji}</span>
+              <span className="spp-match-label">{statusConfig[matchFlash.status].label}</span>
+            </div>
+          )}
+
+          {accuracy !== null && (
+            <div className="spp-accuracy">
+              <div className="spp-accuracy-value">{accuracy}%</div>
+              <div className="spp-accuracy-label">Accuracy</div>
             </div>
           )}
         </div>
 
-        {/* Match Status Badge */}
-        {matchFlash && matchFlash.status !== 'unknown' && (
-          <div className={`spp-match-badge ${statusConfig[matchFlash.status].className}`}>
-            <span className="spp-match-emoji">{statusConfig[matchFlash.status].emoji}</span>
-            <span className="spp-match-label">{statusConfig[matchFlash.status].label}</span>
-          </div>
-        )}
-
-        {/* Accuracy Score */}
-        {accuracy !== null && (
-          <div className="spp-accuracy">
-            <div className="spp-accuracy-value">{accuracy}%</div>
-            <div className="spp-accuracy-label">Accuracy</div>
+        {/* Upcoming Chords Queue */}
+        {upcomingChords.length > 0 && (
+          <div className="spp-upcoming">
+            <div className="spp-upcoming-label">UPCOMING</div>
+            <div className="spp-upcoming-chords">
+              {upcomingChords.map((chord, i) => (
+                <div key={i} className={`spp-upcoming-chord ${i === 0 ? 'next' : ''}`}>
+                  {chord.chord}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
+
+      {/* Last Error Indicator */}
+      {matchFlash && matchFlash.status === 'off-key' && (
+        <div className="spp-error-indicator">
+          <span className="spp-error-icon">⚠️</span>
+          <span className="spp-error-text">
+            Played <strong>{matchFlash.played}</strong> — expected <strong>{matchFlash.expected}</strong>
+          </span>
+        </div>
+      )}
+
+      {/* Per-User Accuracy Cards */}
+      {Object.keys(userAccuracies).length > 0 && isRecording && (
+        <div className="spp-user-cards">
+          <div className="spp-user-cards-title">Band Members Performance</div>
+          <div className="spp-user-cards-grid">
+            {Object.entries(userAccuracies).map(([userId, stats]) => (
+              <div key={userId} className={`spp-user-card ${userId === localUserId ? 'you' : ''}`}>
+                <div className="spp-user-card-header">
+                  <span className="spp-user-emoji">{INSTRUMENT_EMOJI[stats.instrument] || '🎵'}</span>
+                  <div className="spp-user-card-info">
+                    <span className="spp-user-name">
+                      {stats.username}{userId === localUserId ? ' (You)' : ''}
+                    </span>
+                    <span className="spp-user-instrument">{stats.instrument}</span>
+                  </div>
+                  <div className={`spp-user-score ${stats.accuracy >= 75 ? 'high' : stats.accuracy >= 40 ? 'mid' : 'low'}`}>
+                    {stats.accuracy}%
+                  </div>
+                </div>
+                <div className="spp-user-bar">
+                  <div className="spp-bar-segment perfect" style={{ width: `${stats.total > 0 ? (stats.perfect / stats.total) * 100 : 0}%` }} />
+                  <div className="spp-bar-segment good" style={{ width: `${stats.total > 0 ? (stats.good / stats.total) * 100 : 0}%` }} />
+                  <div className="spp-bar-segment off-key" style={{ width: `${stats.total > 0 ? (stats.offKey / stats.total) * 100 : 0}%` }} />
+                </div>
+                <div className="spp-user-counts">
+                  <span className="spp-count perfect">🎯 {stats.perfect}</span>
+                  <span className="spp-count good">👍 {stats.good}</span>
+                  <span className="spp-count off-key">⚠️ {stats.offKey}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Scrolling Chord Timeline */}
       <div className="spp-timeline-wrapper">

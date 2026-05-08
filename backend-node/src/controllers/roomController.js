@@ -6,12 +6,24 @@
 const roomStore = require('../services/roomStore');
 
 const registerRoomRoutes = (app) => {
+
+  // Generate a random 6-char room code
+  const generateRoomCode = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  };
+
   // Create a new room
   app.post('/api/rooms', (req, res) => {
-    const { roomId } = req.body;
+    let { roomId } = req.body || {};
     
+    // Auto-generate roomId if not provided
     if (!roomId) {
-      return res.status(400).json({ status: 'error', message: 'roomId is required' });
+      roomId = generateRoomCode();
     }
 
     try {
