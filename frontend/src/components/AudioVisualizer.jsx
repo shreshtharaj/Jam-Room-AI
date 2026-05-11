@@ -77,11 +77,11 @@ const AudioVisualizer = ({ stream, isActive }) => {
       }
       const intensity = Math.min(maxAmplitude / 80, 1);
 
-      // Primary waveform (indigo → pink gradient)
+      // Primary waveform (purple -> pink -> cyan gradient)
       const gradient = ctx.createLinearGradient(0, 0, width, 0);
-      gradient.addColorStop(0, `rgba(99, 102, 241, ${0.6 + intensity * 0.4})`);
-      gradient.addColorStop(0.5, `rgba(168, 85, 247, ${0.6 + intensity * 0.4})`);
-      gradient.addColorStop(1, `rgba(236, 72, 153, ${0.6 + intensity * 0.4})`);
+      gradient.addColorStop(0, `rgba(139, 92, 246, ${0.6 + intensity * 0.4})`); // Primary
+      gradient.addColorStop(0.5, `rgba(236, 72, 153, ${0.6 + intensity * 0.4})`); // Secondary
+      gradient.addColorStop(1, `rgba(6, 182, 212, ${0.6 + intensity * 0.4})`); // Accent
 
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = gradient;
@@ -145,12 +145,12 @@ const AudioVisualizer = ({ stream, isActive }) => {
       animFrameRef.current = requestAnimationFrame(render);
       phase += 0.02;
 
-      ctx.fillStyle = 'rgba(10, 10, 15, 0.15)';
+      ctx.fillStyle = 'rgba(7, 7, 10, 0.15)'; // Match new bg-dark
       ctx.fillRect(0, 0, width, height);
 
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = 'rgba(99, 102, 241, 0.2)';
-      ctx.shadowColor = 'rgba(99, 102, 241, 0.15)';
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.2)'; // Primary
+      ctx.shadowColor = 'rgba(139, 92, 246, 0.15)';
       ctx.shadowBlur = 10;
 
       ctx.beginPath();

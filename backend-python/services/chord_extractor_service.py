@@ -154,13 +154,13 @@ def analyze_full_song(y, sr):
     Returns:
         dict with keys: chords, key, bpm, duration, chord_count
     """
-    from harmony import detect_key
+    from services.ai_feedback_service import AIFeedbackService
     
     # Chord extraction (2-second windows)
     chords = extract_chords(y, sr, window_seconds=2.0)
     
     # Key detection
-    key, key_confidence = detect_key(y, sr)
+    key, key_confidence = AIFeedbackService.detect_key(y, sr)
     
     # BPM
     tempo, _ = librosa.beat.beat_track(y=y, sr=sr)

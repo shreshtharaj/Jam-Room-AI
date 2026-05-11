@@ -18,17 +18,18 @@
   padding: 0.7rem 1rem;
   background: rgba(0, 0, 0, 0.25);
   border-radius: 12px;
-  border: 1px solid rgba(99, 102, 241, 0.08);
-  transition: border-color 0.3s ease, background 0.3s ease;
+  border: 1px solid var(--border-subtle);
+  transition: all var(--trans-base);
 }
 
 .lfp-user-pitch-card.is-local {
-  border-color: rgba(99, 102, 241, 0.25);
-  background: rgba(99, 102, 241, 0.06);
+  border-color: rgba(139, 92, 246, 0.3);
+  background: rgba(139, 92, 246, 0.06);
 }
 
 .lfp-user-pitch-card:hover {
-  border-color: rgba(99, 102, 241, 0.2);
+  border-color: var(--primary-glow);
+  transform: translateX(2px);
 }
 
 .lfp-user-pitch-avatar {
@@ -59,7 +60,7 @@
 
 .lfp-user-pitch-instrument {
   font-size: 0.65rem;
-  color: var(--text-muted);
+  color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -72,6 +73,7 @@
   text-align: right;
   min-width: 48px;
   letter-spacing: -0.5px;
+  text-shadow: 0 0 10px var(--primary-glow);
 }
 
 /* ── Metrics Row ── */
@@ -86,16 +88,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1rem 0.5rem;
+  padding: 1.2rem 0.5rem;
   background: rgba(0, 0, 0, 0.2);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.03);
-  transition: border-color 0.3s ease, transform 0.2s ease;
+  border: 1px solid var(--border-subtle);
+  transition: all var(--trans-base);
 }
 
 .lfp-metric:hover {
-  border-color: rgba(99, 102, 241, 0.15);
-  transform: translateY(-1px);
+  border-color: var(--primary-glow);
+  transform: translateY(-2px);
 }
 
 .lfp-metric-icon {
@@ -134,7 +136,13 @@
   padding: 1rem 1.2rem;
   background: rgba(236, 72, 153, 0.04);
   border-radius: 14px;
-  border: 1px solid rgba(236, 72, 153, 0.1);
+  border: 1px solid rgba(236, 72, 153, 0.15);
+  transition: all var(--trans-base);
+}
+
+.lfp-key-section:hover {
+  border-color: var(--secondary-glow);
+  box-shadow: 0 0 15px rgba(236, 72, 153, 0.1);
 }
 
 .lfp-key-icon {
@@ -157,6 +165,7 @@
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--secondary);
+  text-shadow: 0 0 8px var(--secondary-glow);
 }
 
 .lfp-key-confidence {
@@ -203,7 +212,7 @@
 
 .lfp-energy-fill {
   height: 100%;
-  background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
   border-radius: 4px;
   transition: width 0.3s ease-out;
   position: relative;
@@ -211,6 +220,7 @@
 
 .lfp-energy-fill.high {
   animation: energyPulse 1s ease-in-out infinite;
+  box-shadow: 0 0 10px var(--primary-glow);
 }
 
 /* ── Chord Suggestions ── */
@@ -235,30 +245,43 @@
 .lfp-chord-tag {
   padding: 0.3rem 0.7rem;
   border-radius: 8px;
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(99, 102, 241, 0.15);
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.2);
   color: var(--primary);
   font-size: 0.75rem;
   font-weight: 600;
   font-family: 'Outfit', sans-serif;
   letter-spacing: 0.5px;
+  transition: all var(--trans-base);
+}
+
+.lfp-chord-tag:hover {
+  background: rgba(139, 92, 246, 0.2);
+  transform: translateY(-1px);
 }
 
 .lfp-chord-tag.root {
-  background: rgba(99, 102, 241, 0.2);
-  border-color: rgba(99, 102, 241, 0.4);
+  background: rgba(139, 92, 246, 0.25);
+  border-color: rgba(139, 92, 246, 0.5);
   color: #fff;
+  box-shadow: 0 0 8px var(--primary-glow);
 }
 
 /* ── AI Tip ── */
 .lfp-tip {
-  background: rgba(99, 102, 241, 0.05);
+  background: rgba(139, 92, 246, 0.05);
   border-left: 3px solid var(--primary);
   padding: 0.8rem 1rem;
   border-radius: 0 10px 10px 0;
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
+  transition: all var(--trans-base);
+}
+
+.lfp-tip:hover {
+  background: rgba(139, 92, 246, 0.08);
+  border-left-width: 4px;
 }
 
 .lfp-tip-icon {
@@ -270,7 +293,7 @@
 .lfp-tip-text {
   font-size: 0.85rem;
   color: var(--text-main);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 /* ── Waiting State ── */
@@ -279,20 +302,22 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
-  gap: 1rem;
+  padding: 3rem 1rem;
+  gap: 1.5rem;
   color: var(--text-muted);
 }
 
 .lfp-waiting-icon {
-  font-size: 2.5rem;
+  font-size: 3rem;
   animation: float 3s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255,255,255,0.1));
 }
 
 .lfp-waiting-text {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   text-align: center;
   line-height: 1.5;
+  font-weight: 500;
 }
 
 .lfp-waiting-dots::after {
@@ -302,8 +327,8 @@
 
 /* ── Animations ── */
 @keyframes noteGlow {
-  0%, 100% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
-  50% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.5); }
+  0%, 100% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.3); }
+  50% { box-shadow: 0 0 25px rgba(139, 92, 246, 0.5); }
 }
 
 @keyframes notePulse {

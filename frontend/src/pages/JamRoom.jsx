@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { socket } from '../services/socket';
-import { getSongData as fetchSongData, removeSong } from '../services/api';
+import { removeSong } from '../services/api';
 import { useAudioCapture } from '../hooks/useAudioCapture';
+import { useJamSession } from '../hooks/useJamSession';
 import RemoteUserAudio from '../components/RemoteUserAudio';
 import AudioVisualizer from '../components/AudioVisualizer';
 import LiveFeedbackPanel from '../components/LiveFeedbackPanel';
@@ -18,156 +19,49 @@ const JamRoom = () => {
   const [hasJoined, setHasJoined] = useState(false);
   const [username, setUsername] = useState('');
   const [instrument, setInstrument] = useState('Guitar');
-  const [isConnected, setIsConnected] = useState(false);
-  const [feedback, setFeedback] = useState({});
-  const [participants, setParticipants] = useState([]);
-  
-  // Session tracking
-  const [feedbackHistory, setFeedbackHistory] = useState([]);
+
+  const {
+    isConnected,
+    feedback,
+    participants,
+    feedbackHistory,
+    songData,
+    setSongData,
+    practiceStartTime,
+    setPracticeStartTime,
+    latestChordMatch,
+    setLatestChordMatch,
+    chordMatchHistory,
+    setChordMatchHistory,
+    userAccuracies,
+    practiceSummary,
+    setPracticeSummary,
+    resetSession,
+  } = useJamSession(roomId, hasJoined, username, instrument);
+
+  // Session timer tracking
   const [sessionStartTime, setSessionStartTime] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
   const [sessionDuration, setSessionDuration] = useState(0);
-  const sessionTimerRef = useRef(null);
-
-  // Song Practice Mode
-  const [songData, setSongData] = useState(null);
-  const [practiceStartTime, setPracticeStartTime] = useState(null);
   const [practiceElapsed, setPracticeElapsed] = useState(0);
-  const [latestChordMatch, setLatestChordMatch] = useState(null);
-  const [chordMatchHistory, setChordMatchHistory] = useState([]);
-  const [userAccuracies, setUserAccuracies] = useState({});
-  const [practiceSummary, setPracticeSummary] = useState(null);
+  const sessionTimerRef = useRef(null);
   const practiceTimerRef = useRef(null);
 
   // Handle incoming audio data from the mic
   const handleAudioData = useCallback((audioBlob) => {
     if (isConnected) {
-      // Convert Blob to ArrayBuffer before sending through Socket.io
       audioBlob.arrayBuffer().then(buffer => {
         socket.emit('audio-stream', {
           roomId,
           userId: socket.id,
           audioData: buffer,
-          practiceStartTime: practiceStartTime // Include for chord comparison timing
+          practiceStartTime
         });
       });
     }
   }, [isConnected, roomId, practiceStartTime]);
 
   const { isRecording, error, stream, startRecording, stopRecording } = useAudioCapture(handleAudioData);
-
-  useEffect(() => {
-    if (!hasJoined) return;
-
-    // Connect to WebSocket server
-    socket.connect();
-
-    socket.on('connect', () => {
-      setIsConnected(true);
-      socket.emit('join-room', { roomId, userId: socket.id, username, instrument });
-    });
-
-    socket.on('disconnect', () => {
-      setIsConnected(false);
-    });
-
-    socket.on('room-joined', (data) => {
-      setParticipants(prev => {
-        if (!prev.find(p => p.id === data.userId)) {
-          return [...prev, { id: data.userId, name: data.username || `User ${data.userId.substring(0, 4)}`, instrument: data.instrument || 'Vocals' }];
-        }
-        return prev;
-      });
-    });
-
-    socket.on('room-state', (users) => {
-      const mappedUsers = users.map(u => ({
-        id: u.userId,
-        name: u.userId === socket.id ? `${username} (You)` : (u.username || `User ${u.userId.substring(0, 4)}`),
-        instrument: u.instrument
-      }));
-      setParticipants(mappedUsers);
-    });
-
-    socket.on('user-left', (data) => {
-      setParticipants(prev => prev.filter(p => p.id !== data.userId));
-      setFeedback(prev => {
-        const newFb = {...prev};
-        delete newFb[data.userId];
-        return newFb;
-      });
-    });
-
-    socket.on('audio-stream', (data) => {
-      // Audio stream is handled by the RemoteUserAudio component
-    });
-
-    socket.on('jam-feedback', (data) => {
-      console.log('[FEEDBACK] Received jam-feedback:', data);
-      setFeedback(prev => ({
-        ...prev,
-        [data.userId]: data
-      }));
-      // Also track in history for session summary
-      setFeedbackHistory(prev => [...prev, { ...data, receivedAt: Date.now() }]);
-
-      // Track chord match results for practice mode
-      if (data.chordMatch) {
-        setLatestChordMatch(data.chordMatch);
-        setChordMatchHistory(prev => [...prev, { ...data.chordMatch, userId: data.userId }]);
-      }
-      // Track per-user accuracy
-      if (data.userAccuracy) {
-        setUserAccuracies(prev => ({
-          ...prev,
-          [data.userId]: {
-            ...data.userAccuracy,
-            username: data.username || 'Unknown',
-            instrument: data.instrument || 'Unknown'
-          }
-        }));
-      }
-    });
-
-    // Song practice events
-    socket.on('song-loaded', (data) => {
-      console.log('[SONG] Song loaded:', data.filename);
-      setSongData(data);
-    });
-
-    socket.on('song-removed', () => {
-      console.log('[SONG] Song removed');
-      setSongData(null);
-      setPracticeStartTime(null);
-      setPracticeElapsed(0);
-      setChordMatchHistory([]);
-      setLatestChordMatch(null);
-      setUserAccuracies({});
-    });
-
-    socket.on('practice-start', ({ startTime }) => {
-      setPracticeStartTime(startTime);
-    });
-
-    socket.on('practice-stop', () => {
-      setPracticeStartTime(null);
-      setPracticeElapsed(0);
-    });
-
-    socket.on('practice-summary', (summary) => {
-      console.log('[PRACTICE] Received practice summary:', summary);
-      setPracticeSummary(summary);
-    });
-
-    // Check if room already has a song loaded
-    fetchSongData(roomId).then(data => {
-      if (data) setSongData(data);
-    }).catch(() => {});
-
-    return () => {
-      socket.disconnect();
-    };
-  }, [hasJoined, roomId]);
 
   // Session timer — track duration while recording
   useEffect(() => {
@@ -184,59 +78,43 @@ const JamRoom = () => {
     }
 
     return () => {
-      if (sessionTimerRef.current) {
-        clearInterval(sessionTimerRef.current);
-      }
+      if (sessionTimerRef.current) clearInterval(sessionTimerRef.current);
     };
   }, [isRecording, sessionStartTime]);
 
-  // Practice elapsed timer — update practice position while recording with a song
+  // Practice elapsed timer
   useEffect(() => {
     if (isRecording && practiceStartTime && songData) {
       practiceTimerRef.current = setInterval(() => {
         setPracticeElapsed((Date.now() - practiceStartTime) / 1000);
       }, 200);
     } else {
-      if (practiceTimerRef.current) {
-        clearInterval(practiceTimerRef.current);
-      }
+      if (practiceTimerRef.current) clearInterval(practiceTimerRef.current);
     }
 
     return () => {
-      if (practiceTimerRef.current) {
-        clearInterval(practiceTimerRef.current);
-      }
+      if (practiceTimerRef.current) clearInterval(practiceTimerRef.current);
     };
   }, [isRecording, practiceStartTime, songData]);
 
   const toggleRecording = () => {
     if (isRecording) {
       stopRecording();
-      // Calculate final session duration
       if (sessionStartTime) {
-        const finalDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
-        setSessionDuration(finalDuration);
+        setSessionDuration(Math.floor((Date.now() - sessionStartTime) / 1000));
       }
-      // Stop practice timer
       if (songData) {
         socket.emit('practice-stop', { roomId });
         setPracticeStartTime(null);
         setPracticeElapsed(0);
       }
-      // Show session summary after stopping
       setShowSummary(true);
     } else {
-      // Reset history for new session
-      setFeedbackHistory([]);
-      setChordMatchHistory([]);
-      setLatestChordMatch(null);
-      setUserAccuracies({});
-      setPracticeSummary(null);
+      resetSession();
       const now = Date.now();
       setSessionStartTime(now);
       setSessionDuration(0);
       
-      // Start practice timer if song is loaded
       if (songData) {
         setPracticeStartTime(now);
         setPracticeElapsed(0);
@@ -245,10 +123,6 @@ const JamRoom = () => {
       
       startRecording();
     }
-  };
-
-  const handleSongLoaded = (data) => {
-    setSongData(data);
   };
 
   const handleRemoveSong = async () => {
@@ -264,26 +138,19 @@ const JamRoom = () => {
 
   const handleJoin = (e) => {
     e.preventDefault();
-    if (username.trim()) {
-      setHasJoined(true);
-    }
+    if (username.trim()) setHasJoined(true);
   };
 
   const copyRoomCode = () => {
     navigator.clipboard.writeText(roomId);
   };
 
-  const handleCloseSummary = () => {
-    setShowSummary(false);
-  };
-
+  const handleCloseSummary = () => setShowSummary(false);
   const handleBackToLobby = () => {
     setShowSummary(false);
     socket.disconnect();
     navigate('/');
   };
-
-
 
   // Pre-join gate: user must enter name + instrument
   if (!hasJoined) {
@@ -362,7 +229,6 @@ const JamRoom = () => {
 
       <div className="main-content">
         <div className="stage-area">
-          {/* Compact Record Control — always visible */}
           <div className="record-control-bar glass-panel">
             <button 
               className={`record-btn ${isRecording ? 'recording' : ''}`}
@@ -386,7 +252,6 @@ const JamRoom = () => {
             {error && <span className="record-error">{error}</span>}
           </div>
 
-          {/* Visualizer */}
           <div className="visualizer-panel glass-panel">
             <div className="visualizer-wrapper">
               <AudioVisualizer stream={stream} isActive={isRecording} />
@@ -396,12 +261,10 @@ const JamRoom = () => {
             </div>
           </div>
 
-          {/* Song Upload — show when no song loaded and not recording */}
           {!songData && !isRecording && (
-            <SongUploader roomId={roomId} onSongLoaded={handleSongLoaded} />
+            <SongUploader roomId={roomId} onSongLoaded={setSongData} />
           )}
 
-          {/* Song Practice Panel — show when song is loaded */}
           {songData && (
             <SongPracticePanel
               songData={songData}
@@ -447,7 +310,6 @@ const JamRoom = () => {
         </div>
       </div>
 
-      {/* Session Summary Modal */}
       {showSummary && (
         <SessionSummary
           feedbackHistory={feedbackHistory}

@@ -16,6 +16,8 @@ const fs = require('fs');
 const path = require('path');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const multer = require('multer');
 
@@ -23,6 +25,32 @@ const { registerHealthRoutes } = require('./controllers/healthController');
 const { registerRoomRoutes } = require('./controllers/roomController');
 const { registerSongRoutes } = require('./controllers/songController');
 const { registerRoomHandlers } = require('./sockets/roomHandler');
+
+// ---- Security & Rate Limiting Config ----
+const allowedOrigins = process.env.ALLOWED_ORIGINS 
+  ? process.env.ALLOWED_ORIGINS.split(',') 
+  : ['http://localhost:5173', 'https://localhost:5173'];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1 || origin.startsWith('http://192.168.')) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  credentials: true
+};
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 200, // limit each IP to 200 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // ---- File Upload Config (multer) ----
 const uploadsDir = path.resolve(__dirname, '../data/uploads');
@@ -44,8 +72,10 @@ const upload = multer({
 
 // ---- Express App (shared for API routes) ----
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.use(helmet());
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '50mb' }));
+app.use('/api/', apiLimiter);
 
 registerHealthRoutes(app);
 registerRoomRoutes(app);
@@ -69,8 +99,15 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
 
   // Separate Express app for HTTPS that serves API + proxies Vite
   httpsApp = express();
-  httpsApp.use(cors());
-  httpsApp.use(express.json());
+  
+  // Disable CSP for proxy routes as it might break Vite HMR
+  httpsApp.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false
+  }));
+  httpsApp.use(cors(corsOptions));
+  httpsApp.use(express.json({ limit: '50mb' }));
+  httpsApp.use('/api/', apiLimiter);
 
   // Register ALL API routes FIRST (before the Vite proxy catch-all)
   registerHealthRoutes(httpsApp);
@@ -84,7 +121,8 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
 const ioOptions = {
   cors: {
     origin: '*',
-    methods: ['GET', 'POST']
+    methods: ['GET', 'POST'],
+    credentials: true
   }
 };
 

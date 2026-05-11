@@ -24,7 +24,7 @@
 }
 
 .logo-area p {
-  color: var(--text-muted);
+  color: var(--text-dim);
   font-size: 0.9rem;
   margin-top: 0.2rem;
 }
@@ -38,7 +38,8 @@
   padding: 0.5rem 1rem;
   border-radius: 20px;
   background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.05);
+  border: 1px solid var(--border-subtle);
+  transition: all var(--trans-base);
 }
 
 .status-dot {
@@ -46,25 +47,25 @@
   height: 10px;
   border-radius: 50%;
   background-color: var(--danger);
-  box-shadow: 0 0 10px var(--danger);
-  transition: all 0.3s ease;
+  box-shadow: 0 0 10px var(--danger-glow);
+  transition: all var(--trans-base);
 }
 
 .status-dot.connected {
   background-color: var(--success);
-  box-shadow: 0 0 10px var(--success);
+  box-shadow: 0 0 10px var(--success-glow);
 }
 
 .main-content {
   display: grid;
-  grid-template-columns: 1fr 350px;
+  grid-template-columns: minmax(0, 1fr) 350px;
   gap: 2rem;
   flex: 1;
 }
 
 @media (max-width: 900px) {
   .main-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -73,6 +74,7 @@
   flex-direction: column;
   gap: 2rem;
   animation: fadeInLeft 0.8s ease-out;
+  min-width: 0;
 }
 
 /* Compact record control bar — always visible at top */
@@ -88,7 +90,7 @@
   height: 56px;
   min-width: 56px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--primary), #818cf8);
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
   color: white;
   display: flex;
   align-items: center;
@@ -98,17 +100,17 @@
   z-index: 2;
   cursor: pointer;
   border: none;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: all var(--trans-fast);
 }
 
 .record-control-bar .record-btn:hover {
   transform: scale(1.08);
-  box-shadow: 0 0 30px var(--primary-glow);
+  box-shadow: 0 0 30px var(--secondary-glow);
 }
 
 .record-control-bar .record-btn.recording {
   background: linear-gradient(135deg, var(--danger), #f87171);
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+  box-shadow: 0 0 20px var(--danger-glow);
   animation: pulse 1.5s infinite;
 }
 
@@ -153,7 +155,7 @@
   border-radius: 12px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(99, 102, 241, 0.1);
+  border: 1px solid var(--border-subtle);
 }
 
 .audio-visualizer-canvas {
@@ -212,24 +214,27 @@
   padding: 0.8rem;
   background: rgba(255,255,255,0.03);
   border-radius: 12px;
-  transition: transform 0.2s ease;
+  border: 1px solid transparent;
+  transition: all var(--trans-base);
 }
 
 .participant-item:hover {
   transform: translateX(5px);
   background: rgba(255,255,255,0.06);
+  border-color: var(--border-subtle);
 }
 
 .avatar {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: bold;
   color: white;
+  box-shadow: 0 0 10px var(--primary-glow);
 }
 
 .user-info .name {
@@ -239,14 +244,14 @@
 
 .user-info .instrument {
   font-size: 0.8rem;
-  color: var(--text-muted);
+  color: var(--text-dim);
 }
 
 /* Animations */
 @keyframes pulse {
-  0% { transform: scale(1); box-shadow: 0 0 20px rgba(239, 68, 68, 0.5); }
+  0% { transform: scale(1); box-shadow: 0 0 20px var(--danger-glow); }
   50% { transform: scale(1.1); box-shadow: 0 0 40px rgba(239, 68, 68, 0.8); }
-  100% { transform: scale(1); box-shadow: 0 0 20px rgba(239, 68, 68, 0.5); }
+  100% { transform: scale(1); box-shadow: 0 0 20px var(--danger-glow); }
 }
 
 @keyframes fadeInDown {
@@ -294,11 +299,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all var(--trans-base);
 }
 
 .back-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-main);
+  transform: scale(1.1);
 }
 
 .room-code-display {
@@ -309,7 +316,7 @@
   padding: 1rem;
   background: rgba(0, 0, 0, 0.3);
   border-radius: 12px;
-  border: 1px solid rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(139, 92, 246, 0.2);
 }
 
 .room-code-label {
@@ -325,6 +332,7 @@
   font-family: 'Outfit', sans-serif;
   letter-spacing: 6px;
   color: var(--primary);
+  text-shadow: 0 0 10px var(--primary-glow);
 }
 
 .join-form {
@@ -338,13 +346,13 @@
   width: 100%;
   padding: 0.85rem 1rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
   background: rgba(0, 0, 0, 0.3);
   color: var(--text-main);
   font-family: 'Inter', sans-serif;
   font-size: 0.95rem;
   outline: none;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: all var(--trans-base);
 }
 
 .join-input:focus,
@@ -354,14 +362,14 @@
 }
 
 .join-select option {
-  background: #1a1a2e;
+  background: var(--bg-panel-hover);
 }
 
 .join-submit-btn {
   width: 100%;
   padding: 1rem;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--primary), #818cf8);
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
   color: white;
   font-weight: 600;
   font-size: 1rem;
@@ -370,8 +378,8 @@
 }
 
 .join-submit-btn:hover {
-  box-shadow: 0 6px 30px var(--primary-glow);
-  transform: translateY(-1px);
+  box-shadow: 0 6px 30px var(--secondary-glow);
+  transform: translateY(-2px);
 }
 
 /* Header right group */
@@ -392,14 +400,16 @@
   padding: 0.5rem 1rem;
   border-radius: 20px;
   color: var(--primary);
-  background: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.15);
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
   cursor: pointer;
+  transition: all var(--trans-base);
 }
 
 .room-code-chip:hover {
-  background: rgba(99, 102, 241, 0.15);
+  background: rgba(139, 92, 246, 0.15);
   transform: translateY(-1px);
+  box-shadow: 0 0 10px var(--primary-glow);
 }
 
 /* Session Timer */
@@ -415,7 +425,7 @@
   border-radius: 20px;
   color: var(--danger);
   background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .timer-dot {
@@ -427,8 +437,8 @@
 }
 
 @keyframes timerPulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 6px rgba(239, 68, 68, 0.6); }
-  50% { opacity: 0.4; box-shadow: 0 0 2px rgba(239, 68, 68, 0.3); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--danger-glow); }
+  50% { opacity: 0.4; box-shadow: 0 0 2px rgba(239, 68, 68, 0.2); }
 }
 
 @keyframes fadeInUp {

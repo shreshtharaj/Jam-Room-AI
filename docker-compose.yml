@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        - VITE_API_URL=http://localhost:3001
+        - VITE_WS_URL=http://localhost:3001
+    ports:
+      - "80:80"
+    depends_on:
+      - backend-node
+    networks:
+      - jam-network
+
+  backend-node:
+    build:
+      context: ./backend-node
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - PYTHON_BACKEND_URL=http://backend-python:8002
+      - ALLOWED_ORIGINS=http://localhost,http://localhost:80
+    volumes:
+      - uploads_data:/app/data/uploads
+    depends_on:
+      - backend-python
+    networks:
+      - jam-network
+
+  backend-python:
+    build:
+      context: ./backend-python
+    ports:
+      - "8002:8002"
+    environment:
+      - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://backend-node:3001
+    networks:
+      - jam-network
+
+networks:
+  jam-network:
+    driver: bridge
+
+volumes:
+  uploads_data:
