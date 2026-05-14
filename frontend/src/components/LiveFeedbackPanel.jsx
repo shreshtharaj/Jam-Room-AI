@@ -60,7 +60,7 @@ const getTempoLabel = (bpm) => {
  *  - isRecording: boolean
  *  - localUserId: string
  */
-const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, localUserId }) => {
+const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, localUserId, liveSynergy }) => {
 
   // Collect all active feedback entries with participant info
   const feedbackEntries = useMemo(() => {
@@ -97,17 +97,22 @@ const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, l
       }
     });
 
-    // Aggregate energy — max across all users
-    const energies = feedbackEntries.map(f => (f.onset_strength?.[1] || 0));
-    const peakEnergy = Math.max(...energies, 0);
-
-    return { avgBpm, bestKey, bestConfidence, peakEnergy };
+    return { avgBpm, bestKey, bestConfidence };
   }, [feedbackEntries, hasFeedback]);
 
-  const energyPercent = useMemo(() => {
-    if (!roomStats) return 0;
-    return Math.min(roomStats.peakEnergy * 100, 100);
-  }, [roomStats]);
+  const synergyPercent = useMemo(() => {
+    if (liveSynergy) return liveSynergy.percent;
+    return 0;
+  }, [liveSynergy]);
+
+  const synergyLabel = useMemo(() => {
+    if (!liveSynergy) return 'Waiting...';
+    if (liveSynergy.userCount < 2 && liveSynergy.mode === 'solo') return 'Solo';
+    if (synergyPercent >= 80) return 'Locked In';
+    if (synergyPercent >= 60) return 'In Groove';
+    if (synergyPercent >= 30) return 'Getting There';
+    return 'Out of Sync';
+  }, [liveSynergy, synergyPercent]);
 
   const chords = useMemo(() => {
     if (!roomStats || !roomStats.bestKey || roomStats.bestKey === 'Unknown') return [];
@@ -178,11 +183,11 @@ const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, l
           {tempoLabel && <div className="lfp-metric-sub">{tempoLabel}</div>}
         </div>
         <div className="lfp-metric">
-          <div className="lfp-metric-icon">⚡</div>
-          <div className="lfp-metric-value">{Math.round(energyPercent)}%</div>
-          <div className="lfp-metric-label">Energy</div>
+          <div className="lfp-metric-icon">🤝</div>
+          <div className="lfp-metric-value">{liveSynergy ? `${synergyPercent}%` : '—'}</div>
+          <div className="lfp-metric-label">Synergy</div>
           <div className="lfp-metric-sub">
-            {energyPercent > 70 ? 'High' : energyPercent > 30 ? 'Medium' : 'Low'}
+            {synergyLabel}
           </div>
         </div>
       </div>
@@ -201,18 +206,24 @@ const LiveFeedbackPanel = ({ allFeedback = {}, participants = [], isRecording, l
         </div>
       </div>
 
-      {/* ── Energy Meter ── */}
+      {/* ── Synergy Meter ── */}
       <div className="lfp-energy">
         <div className="lfp-energy-header">
-          <span className="lfp-energy-label">Room Energy</span>
-          <span className="lfp-energy-value">{Math.round(energyPercent)}%</span>
+          <span className="lfp-energy-label">Band Synergy</span>
+          <span className="lfp-energy-value">{liveSynergy ? `${synergyPercent}%` : '—'}</span>
         </div>
         <div className="lfp-energy-track">
           <div 
-            className={`lfp-energy-fill ${energyPercent > 70 ? 'high' : ''}`}
-            style={{ width: `${energyPercent}%` }}
+            className={`lfp-energy-fill ${synergyPercent >= 70 ? 'high' : synergyPercent < 30 ? 'low' : ''}`}
+            style={{ width: `${synergyPercent}%` }}
           />
         </div>
+        {liveSynergy && liveSynergy.mode !== 'solo' && (
+          <div className="lfp-synergy-mode">
+            {liveSynergy.mode === 'practice' ? '📋 Practice Mode' : '🎶 Free Jam'}
+            {liveSynergy.userCount > 1 && ` · ${liveSynergy.userCount} players`}
+          </div>
+        )}
       </div>
 
       {/* ── Chord Suggestions ── */}

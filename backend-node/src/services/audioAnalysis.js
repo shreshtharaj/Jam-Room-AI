@@ -13,7 +13,7 @@
 const axios = require('axios');
 const FormData = require('form-data');
 
-const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8002';
+const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8000';
 const CHUNKS_BEFORE_ANALYSIS = 5;       // ~1.25 seconds at 250ms per chunk
 
 // Per-socket audio buffer store
@@ -99,7 +99,8 @@ const bufferAndAnalyze = async (userId, audioData) => {
     }
     return null;
   } catch (err) {
-    console.error(`[AUDIO ERROR] User ${userId.substring(0, 6)}: ${err.message}`);
+    const errDetail = err.response?.data?.message || err.message || err.code || 'Unknown error';
+    console.error(`[AUDIO ERROR] User ${userId.substring(0, 6)}: ${errDetail}`);
     return null;
   }
 };

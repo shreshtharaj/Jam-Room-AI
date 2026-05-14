@@ -15,6 +15,10 @@ const { getSongData } = require('../controllers/songController');
 // Structure: { roomId: { users: { userId: { matches: [], username, instrument } }, practiceStartTime } }
 const roomPracticeStats = {};
 
+// ---- Per-Room Latest Feedback (for live synergy) ----
+// Structure: { roomId: { userId: { key, bpm, detected_chord, ... } } }
+const roomLatestFeedback = {};
+
 /**
  * Look up the expected chord at a given timestamp in the song timeline.
  */
@@ -159,6 +163,121 @@ const calcGroupSynergy = (roomId) => {
 };
 
 /**
+ * Calculate live synergy — real-time coordination score for the room.
+ * Practice mode: chord accuracy + tempo accuracy + group alignment.
+ * Free jam mode: key agreement + tempo sync + chord compatibility.
+ */
+const calcLiveSynergy = (roomId) => {
+  const feedbacks = roomLatestFeedback[roomId];
+  if (!feedbacks) return null;
+  const userIds = Object.keys(feedbacks);
+  if (userIds.length === 0) return null;
+
+  const songData = getSongData(roomId);
+  const stats = roomPracticeStats[roomId];
+
+  // === PRACTICE MODE (with song) ===
+  if (songData && stats) {
+    const statUserIds = Object.keys(stats.users);
+    if (statUserIds.length === 0) return { percent: 100, userCount: userIds.length, mode: 'practice' };
+
+    const WINDOW = 15;
+    let totalChecks = 0, weightedCorrect = 0;
+
+    for (const uid of statUserIds) {
+      const recent = stats.users[uid].matches.slice(-WINDOW);
+      for (const m of recent) {
+        if (m.status === 'unknown') continue;
+        totalChecks++;
+        if (m.status === 'perfect') weightedCorrect += 1.0;
+        else if (m.status === 'good') weightedCorrect += 0.65;
+      }
+    }
+    const chordAccuracy = totalChecks > 0 ? (weightedCorrect / totalChecks) * 100 : 50;
+
+    // Tempo accuracy vs song BPM
+    let tempoAccuracy = 100;
+    if (songData.bpm > 0) {
+      const bpms = userIds.map(id => feedbacks[id]?.bpm).filter(b => b > 0);
+      if (bpms.length > 0) {
+        const avgDev = bpms.reduce((s, b) => s + Math.abs(b - songData.bpm) / songData.bpm, 0) / bpms.length;
+        tempoAccuracy = Math.max(0, (1 - avgDev * 3)) * 100;
+      }
+    }
+
+    // Group alignment (multi-user)
+    let groupScore = chordAccuracy;
+    if (statUserIds.length >= 2) {
+      const timeSlots = {};
+      for (const uid of statUserIds) {
+        for (const m of stats.users[uid].matches.slice(-WINDOW)) {
+          if (m.status === 'unknown') continue;
+          const slot = Math.round(m.elapsed * 2) / 2;
+          if (!timeSlots[slot]) timeSlots[slot] = [];
+          timeSlots[slot].push(m);
+        }
+      }
+      let syncSlots = 0, totalSlots = 0;
+      for (const matches of Object.values(timeSlots)) {
+        if (matches.length >= 2) {
+          totalSlots++;
+          if (matches.every(m => m.status === 'perfect' || m.status === 'good')) syncSlots++;
+        }
+      }
+      groupScore = totalSlots > 0 ? (syncSlots / totalSlots) * 100 : chordAccuracy;
+    }
+
+    const hasGroup = statUserIds.length >= 2;
+    const percent = hasGroup
+      ? Math.round(chordAccuracy * 0.3 + groupScore * 0.4 + tempoAccuracy * 0.3)
+      : Math.round(chordAccuracy * 0.6 + tempoAccuracy * 0.4);
+
+    return { percent: Math.min(100, Math.max(0, percent)), userCount: userIds.length, mode: 'practice' };
+  }
+
+  // === FREE JAM (no song) ===
+  if (userIds.length < 2) return { percent: 100, userCount: 1, mode: 'solo' };
+
+  const users = userIds.map(id => feedbacks[id]).filter(Boolean);
+
+  // Key agreement
+  const keys = users.map(f => f.key).filter(k => k && k !== 'Unknown');
+  let keyScore = 50;
+  if (keys.length >= 2) {
+    const kc = {};
+    keys.forEach(k => { kc[k] = (kc[k] || 0) + 1; });
+    keyScore = (Math.max(...Object.values(kc)) / keys.length) * 100;
+  }
+
+  // Tempo agreement
+  const bpms = users.map(f => f.bpm).filter(b => b > 0);
+  let tempoScore = 50;
+  if (bpms.length >= 2) {
+    const avg = bpms.reduce((a, b) => a + b, 0) / bpms.length;
+    const cv = Math.sqrt(bpms.reduce((s, b) => s + (b - avg) ** 2, 0) / bpms.length) / avg;
+    tempoScore = Math.max(0, (1 - cv * 4)) * 100;
+  }
+
+  // Chord compatibility
+  const dominantKey = keys.length > 0
+    ? Object.entries(keys.reduce((a, k) => { a[k] = (a[k]||0)+1; return a; }, {})).sort((a,b) => b[1]-a[1])[0][0]
+    : null;
+  let chordScore = 50;
+  if (dominantKey && RELATED_CHORDS[dominantKey]) {
+    const familyChords = RELATED_CHORDS[dominantKey];
+    const chords = users.map(f => f.detected_chord).filter(c => c && c !== 'N/C' && c !== 'N/A');
+    if (chords.length > 0) {
+      const norm = c => c.replace(/[0-9]/g, '').trim();
+      const compat = chords.filter(c => familyChords.some(fc => norm(fc) === norm(c)));
+      chordScore = (compat.length / chords.length) * 100;
+    }
+  }
+
+  const percent = Math.round(keyScore * 0.4 + tempoScore * 0.3 + chordScore * 0.3);
+  return { percent: Math.min(100, Math.max(0, percent)), userCount: userIds.length, mode: 'freeJam' };
+};
+
+/**
  * Registers all socket event handlers on the given Socket.io server.
  */
 const registerRoomHandlers = (io) => {
@@ -264,6 +383,14 @@ const registerRoomHandlers = (io) => {
 
         console.log(`[SOCKET] Emitting jam-feedback to room ${data.roomId} for user ${data.userId.substring(0, 6)}`);
         io.to(data.roomId).emit('jam-feedback', analysisResult);
+
+        // Store latest feedback and emit live synergy
+        if (!roomLatestFeedback[data.roomId]) roomLatestFeedback[data.roomId] = {};
+        roomLatestFeedback[data.roomId][data.userId] = analysisResult;
+        const liveSynergy = calcLiveSynergy(data.roomId);
+        if (liveSynergy) {
+          io.to(data.roomId).emit('synergy-update', liveSynergy);
+        }
       }
     });
 
@@ -274,6 +401,10 @@ const registerRoomHandlers = (io) => {
       if (participant) {
         socket.to(participant.roomId).emit('user-left', { userId: participant.userId });
         clearUserBuffer(participant.userId);
+        // Clean up synergy tracking
+        if (roomLatestFeedback[participant.roomId]) {
+          delete roomLatestFeedback[participant.roomId][participant.userId];
+        }
       }
     });
   });

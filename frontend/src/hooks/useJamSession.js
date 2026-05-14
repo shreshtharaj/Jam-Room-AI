@@ -17,6 +17,7 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
   const [chordMatchHistory, setChordMatchHistory] = useState([]);
   const [userAccuracies, setUserAccuracies] = useState({});
   const [practiceSummary, setPracticeSummary] = useState(null);
+  const [liveSynergy, setLiveSynergy] = useState(null);
 
   useEffect(() => {
     if (!hasJoined) return;
@@ -111,6 +112,10 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
       setPracticeSummary(summary);
     });
 
+    socket.on('synergy-update', (data) => {
+      setLiveSynergy(data);
+    });
+
     fetchSongData(roomId).then(data => {
       if (data) setSongData(data);
     }).catch(() => {});
@@ -126,6 +131,7 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
     setLatestChordMatch(null);
     setUserAccuracies({});
     setPracticeSummary(null);
+    setLiveSynergy(null);
   }, []);
 
   return {
@@ -145,6 +151,7 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
     setUserAccuracies,
     practiceSummary,
     setPracticeSummary,
+    liveSynergy,
     resetSession,
   };
 };

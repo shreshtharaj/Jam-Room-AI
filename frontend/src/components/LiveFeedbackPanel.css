@@ -175,7 +175,7 @@
   text-align: right;
 }
 
-/* ── Energy Meter ── */
+/* ── Synergy Meter ── */
 .lfp-energy {
   padding: 0.8rem 0;
 }
@@ -212,15 +212,28 @@
 
 .lfp-energy-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--primary), var(--secondary));
+  background: linear-gradient(90deg, #f59e0b, #a855f7);
   border-radius: 4px;
-  transition: width 0.3s ease-out;
+  transition: width 0.5s ease-out, background 0.5s ease;
   position: relative;
 }
 
 .lfp-energy-fill.high {
-  animation: energyPulse 1s ease-in-out infinite;
-  box-shadow: 0 0 10px var(--primary-glow);
+  background: linear-gradient(90deg, #06b6d4, #22c55e);
+  animation: energyPulse 1.5s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+}
+
+.lfp-energy-fill.low {
+  background: linear-gradient(90deg, #ef4444, #f59e0b);
+}
+
+.lfp-synergy-mode {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  margin-top: 0.4rem;
+  text-align: center;
+  letter-spacing: 0.3px;
 }
 
 /* ── Chord Suggestions ── */
