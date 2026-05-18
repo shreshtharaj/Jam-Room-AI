@@ -25,50 +25,52 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
     // Connect to WebSocket server
     socket.connect();
 
-    socket.on('connect', () => {
+    // ---- Define named handlers so cleanup can remove only THESE registrations ----
+    // Using socket.off(event) without a handler removes ALL listeners globally,
+    // which would break any other consumer of the socket singleton.
+
+    const handleConnect = () => {
       setIsConnected(true);
       socket.emit('join-room', { roomId, userId: socket.id, username, instrument });
-    });
+    };
 
-    socket.on('disconnect', () => {
+    const handleDisconnect = () => {
       setIsConnected(false);
-    });
+    };
 
-    socket.on('room-joined', (data) => {
+    const handleRoomJoined = (data) => {
       setParticipants(prev => {
         if (!prev.find(p => p.id === data.userId)) {
           return [...prev, { id: data.userId, name: data.username || `User ${data.userId.substring(0, 4)}`, instrument: data.instrument || 'Vocals' }];
         }
         return prev;
       });
-    });
+    };
 
-    socket.on('room-state', (users) => {
+    const handleRoomState = (users) => {
       const mappedUsers = users.map(u => ({
         id: u.userId,
         name: u.userId === socket.id ? `${username} (You)` : (u.username || `User ${u.userId.substring(0, 4)}`),
         instrument: u.instrument
       }));
       setParticipants(mappedUsers);
-    });
+    };
 
-    socket.on('user-left', (data) => {
+    const handleUserLeft = (data) => {
       setParticipants(prev => prev.filter(p => p.id !== data.userId));
       setFeedback(prev => {
         const newFb = {...prev};
         delete newFb[data.userId];
         return newFb;
       });
-    });
+    };
 
-    socket.on('jam-feedback', (data) => {
-      console.log('[FEEDBACK] Received jam-feedback:', data);
+    const handleJamFeedback = (data) => {
       setFeedback(prev => ({
         ...prev,
         [data.userId]: data
       }));
       setFeedbackHistory(prev => [...prev, { ...data, receivedAt: Date.now() }]);
-
       if (data.chordMatch) {
         setLatestChordMatch(data.chordMatch);
         setChordMatchHistory(prev => [...prev, { ...data.chordMatch, userId: data.userId }]);
@@ -83,44 +85,68 @@ export const useJamSession = (roomId, hasJoined, username, instrument) => {
           }
         }));
       }
-    });
+    };
 
-    socket.on('song-loaded', (data) => {
-      console.log('[SONG] Song loaded:', data.filename);
+    const handleSongLoaded = (data) => {
       setSongData(data);
-    });
+    };
 
-    socket.on('song-removed', () => {
-      console.log('[SONG] Song removed');
+    const handleSongRemoved = () => {
       setSongData(null);
       setPracticeStartTime(null);
       setChordMatchHistory([]);
       setLatestChordMatch(null);
       setUserAccuracies({});
-    });
+    };
 
-    socket.on('practice-start', ({ startTime }) => {
+    const handlePracticeStart = ({ startTime }) => {
       setPracticeStartTime(startTime);
-    });
+    };
 
-    socket.on('practice-stop', () => {
+    const handlePracticeStop = () => {
       setPracticeStartTime(null);
-    });
+    };
 
-    socket.on('practice-summary', (summary) => {
-      console.log('[PRACTICE] Received practice summary:', summary);
+    const handlePracticeSummary = (summary) => {
       setPracticeSummary(summary);
-    });
+    };
 
-    socket.on('synergy-update', (data) => {
+    const handleSynergyUpdate = (data) => {
       setLiveSynergy(data);
-    });
+    };
+
+    // ---- Register handlers ----
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('room-joined', handleRoomJoined);
+    socket.on('room-state', handleRoomState);
+    socket.on('user-left', handleUserLeft);
+    socket.on('jam-feedback', handleJamFeedback);
+    socket.on('song-loaded', handleSongLoaded);
+    socket.on('song-removed', handleSongRemoved);
+    socket.on('practice-start', handlePracticeStart);
+    socket.on('practice-stop', handlePracticeStop);
+    socket.on('practice-summary', handlePracticeSummary);
+    socket.on('synergy-update', handleSynergyUpdate);
 
     fetchSongData(roomId).then(data => {
       if (data) setSongData(data);
     }).catch(() => {});
 
     return () => {
+      // Remove ONLY the handlers registered in this effect instance
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('room-joined', handleRoomJoined);
+      socket.off('room-state', handleRoomState);
+      socket.off('user-left', handleUserLeft);
+      socket.off('jam-feedback', handleJamFeedback);
+      socket.off('song-loaded', handleSongLoaded);
+      socket.off('song-removed', handleSongRemoved);
+      socket.off('practice-start', handlePracticeStart);
+      socket.off('practice-stop', handlePracticeStop);
+      socket.off('practice-summary', handlePracticeSummary);
+      socket.off('synergy-update', handleSynergyUpdate);
       socket.disconnect();
     };
   }, [hasJoined, roomId, username, instrument]);

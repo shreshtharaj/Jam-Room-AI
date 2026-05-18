@@ -41,7 +41,7 @@ const bufferAndAnalyze = async (userId, audioData) => {
   if (!userId || !audioData) return null;
 
   if (!userAudioBuffers[userId]) {
-    userAudioBuffers[userId] = { headerChunk: null, dataChunks: [], totalCount: 0 };
+    userAudioBuffers[userId] = { headerChunk: null, dataChunks: [], totalCount: 0, isAnalyzing: false };
   }
 
   const chunk = toBuffer(audioData);
@@ -68,6 +68,13 @@ const bufferAndAnalyze = async (userId, audioData) => {
     return null;
   }
 
+  if (store.isAnalyzing) {
+    // Drop chunks if we are falling behind to prevent stale data buildup
+    return null;
+  }
+
+  store.isAnalyzing = true;
+
   // Build a valid WebM stream from the header + current data chunks
   const bufferToAnalyze = Buffer.concat([store.headerChunk, ...store.dataChunks]);
 
@@ -90,7 +97,7 @@ const bufferAndAnalyze = async (userId, audioData) => {
       formData,
       { 
         headers: formData.getHeaders(),
-        timeout: 15000 // 15 second timeout
+        timeout: 5000 // 5 second timeout
       }
     );
 
@@ -102,6 +109,8 @@ const bufferAndAnalyze = async (userId, audioData) => {
     const errDetail = err.response?.data?.message || err.message || err.code || 'Unknown error';
     console.error(`[AUDIO ERROR] User ${userId.substring(0, 6)}: ${errDetail}`);
     return null;
+  } finally {
+    store.isAnalyzing = false;
   }
 };
 

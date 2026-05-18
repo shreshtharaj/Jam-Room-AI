@@ -47,6 +47,13 @@ const JamRoom = () => {
   const [practiceElapsed, setPracticeElapsed] = useState(0);
   const sessionTimerRef = useRef(null);
   const practiceTimerRef = useRef(null);
+  // Ref to avoid stale closure over practiceStartTime inside the audio callback
+  const practiceStartTimeRef = useRef(null);
+
+  // Keep ref in sync with state
+  useEffect(() => {
+    practiceStartTimeRef.current = practiceStartTime;
+  }, [practiceStartTime]);
 
   // Handle incoming audio data from the mic
   const handleAudioData = useCallback((audioBlob) => {
@@ -56,11 +63,12 @@ const JamRoom = () => {
           roomId,
           userId: socket.id,
           audioData: buffer,
-          practiceStartTime
+          // Use ref to get current value — avoids stale closure over practiceStartTime
+          practiceStartTime: practiceStartTimeRef.current
         });
       });
     }
-  }, [isConnected, roomId, practiceStartTime]);
+  }, [isConnected, roomId]); // practiceStartTime intentionally omitted — read from ref
 
   const { isRecording, error, stream, startRecording, stopRecording } = useAudioCapture(handleAudioData);
 

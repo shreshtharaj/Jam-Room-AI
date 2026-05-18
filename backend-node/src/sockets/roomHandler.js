@@ -11,6 +11,23 @@ const { bufferAndAnalyze, clearUserBuffer } = require('../services/audioAnalysis
 const roomStore = require('../services/roomStore');
 const { getSongData } = require('../controllers/songController');
 
+// ---- Diatonic chord families per key ----
+// Used in both practice-mode compareChords() and free-jam chord compatibility scoring.
+const RELATED_CHORDS = {
+  'C Major':  ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim'],
+  'D Major':  ['D', 'Em', 'F#m', 'G', 'A', 'Bm', 'C#dim'],
+  'E Major':  ['E', 'F#m', 'G#m', 'A', 'B', 'C#m', 'D#dim'],
+  'F Major':  ['F', 'Gm', 'Am', 'Bb', 'C', 'Dm', 'Edim'],
+  'G Major':  ['G', 'Am', 'Bm', 'C', 'D', 'Em', 'F#dim'],
+  'A Major':  ['A', 'Bm', 'C#m', 'D', 'E', 'F#m', 'G#dim'],
+  'B Major':  ['B', 'C#m', 'D#m', 'E', 'F#', 'G#m', 'A#dim'],
+  'A Minor':  ['Am', 'Bdim', 'C', 'Dm', 'Em', 'F', 'G'],
+  'B Minor':  ['Bm', 'C#dim', 'D', 'Em', 'F#m', 'G', 'A'],
+  'D Minor':  ['Dm', 'Edim', 'F', 'Gm', 'Am', 'Bb', 'C'],
+  'E Minor':  ['Em', 'F#dim', 'G', 'Am', 'Bm', 'C', 'D'],
+  'G Minor':  ['Gm', 'Adim', 'Bb', 'Cm', 'Dm', 'Eb', 'F'],
+};
+
 // ---- Per-Room Practice Stats (in-memory) ----
 // Structure: { roomId: { users: { userId: { matches: [], username, instrument } }, practiceStartTime } }
 const roomPracticeStats = {};
@@ -21,58 +38,57 @@ const roomLatestFeedback = {};
 
 /**
  * Look up the expected chord at a given timestamp in the song timeline.
+ * Adds a 0.5s tolerance window to prevent unfair mismatch detection.
  */
-const getExpectedChord = (chords, elapsed) => {
-  if (!chords || chords.length === 0) return 'N/C';
+const getExpectedChordsWithTolerance = (chords, elapsed) => {
+  if (!chords || chords.length === 0) return ['N/C'];
+  const expected = [];
+  const TOLERANCE = 0.5; // 500ms window
   for (const entry of chords) {
-    if (elapsed >= entry.time && elapsed < entry.time + entry.duration) {
-      return entry.chord;
+    if (elapsed >= entry.time - TOLERANCE && elapsed <= entry.time + entry.duration + TOLERANCE) {
+      expected.push(entry.chord);
     }
   }
-  return chords[chords.length - 1]?.chord || 'N/C';
+  return expected.length > 0 ? expected : [chords[chords.length - 1]?.chord || 'N/C'];
 };
 
 /**
- * Compare a played chord against the expected chord.
+ * Compare a played chord against expected chords within the tolerance window.
  * Returns: "perfect", "good", or "off-key"
  */
-const compareChords = (playedChord, expectedChord, songKey) => {
-  if (!playedChord || !expectedChord || playedChord === 'N/C' || expectedChord === 'N/C') {
-    return 'unknown';
-  }
+const compareChords = (playedChord, expectedChords, songKey) => {
+  if (!playedChord || playedChord === 'N/C') return 'unknown';
+  if (!Array.isArray(expectedChords) || expectedChords.length === 0) return 'unknown';
+  let bestStatus = 'off-key';
   
   const normalizeChord = (c) => c.replace(/[0-9]/g, '').trim();
-  const played = normalizeChord(playedChord);
-  const expected = normalizeChord(expectedChord);
-  
-  // Exact match
-  if (played === expected) return 'perfect';
-  
-  // Root match (e.g., played Am7 vs expected Am)
-  const playedRoot = played.replace(/m$|dim$|aug$|7$|m7$/g, '');
-  const expectedRoot = expected.replace(/m$|dim$|aug$|7$|m7$/g, '');
-  if (playedRoot === expectedRoot) return 'good';
-  
-  // Related chord in key family
-  const RELATED_CHORDS = {
-    'C Major': ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim'],
-    'D Major': ['D', 'Em', 'F#m', 'G', 'A', 'Bm', 'C#dim'],
-    'E Major': ['E', 'F#m', 'G#m', 'A', 'B', 'C#m', 'D#dim'],
-    'F Major': ['F', 'Gm', 'Am', 'Bb', 'C', 'Dm', 'Edim'],
-    'G Major': ['G', 'Am', 'Bm', 'C', 'D', 'Em', 'F#dim'],
-    'A Major': ['A', 'Bm', 'C#m', 'D', 'E', 'F#m', 'G#dim'],
-    'B Minor': ['Bm', 'C#dim', 'D', 'Em', 'F#m', 'G', 'A'],
-    'A Minor': ['Am', 'Bdim', 'C', 'Dm', 'Em', 'F', 'G'],
-    'D Minor': ['Dm', 'Edim', 'F', 'Gm', 'Am', 'Bb', 'C'],
-    'E Minor': ['Em', 'F#dim', 'G', 'Am', 'Bm', 'C', 'D'],
+
+  const getSingleChordMatch = (played, expected) => {
+    if (!expected || expected === 'N/C') return 'unknown';
+    
+    const p = normalizeChord(played);
+    const e = normalizeChord(expected);
+    
+    if (p === e) return 'perfect';
+    
+    const pRoot = p.replace(/m$|dim$|aug$|7$|m7$/g, '');
+    const eRoot = e.replace(/m$|dim$|aug$|7$|m7$/g, '');
+    if (pRoot === eRoot) return 'good';
+    
+    if (songKey && RELATED_CHORDS[songKey]) {
+      if (RELATED_CHORDS[songKey].includes(p)) return 'good';
+    }
+    
+    return 'off-key';
   };
-  
-  if (songKey && RELATED_CHORDS[songKey]) {
-    const keyChords = RELATED_CHORDS[songKey];
-    if (keyChords.includes(played)) return 'good';
+
+  for (const exp of expectedChords) {
+    const status = getSingleChordMatch(playedChord, exp);
+    if (status === 'perfect') return 'perfect';
+    if (status === 'good') bestStatus = 'good';
   }
   
-  return 'off-key';
+  return bestStatus;
 };
 
 /**
@@ -178,8 +194,8 @@ const calcLiveSynergy = (roomId) => {
 
   // === PRACTICE MODE (with song) ===
   if (songData && stats) {
-    const statUserIds = Object.keys(stats.users);
-    if (statUserIds.length === 0) return { percent: 100, userCount: userIds.length, mode: 'practice' };
+    const statUserIds = Object.keys(stats.users).filter(id => (feedbacks[id]?.onset_strength?.[1] || 0) > 0.02);
+    if (statUserIds.length === 0) return { percent: 0, userCount: userIds.length, mode: 'practice' };
 
     const WINDOW = 15;
     let totalChecks = 0, weightedCorrect = 0;
@@ -236,9 +252,10 @@ const calcLiveSynergy = (roomId) => {
   }
 
   // === FREE JAM (no song) ===
-  if (userIds.length < 2) return { percent: 100, userCount: 1, mode: 'solo' };
+  const activeUserIds = userIds.filter(id => (feedbacks[id]?.onset_strength?.[1] || 0) > 0.02);
+  if (activeUserIds.length < 2) return { percent: 0, userCount: activeUserIds.length, mode: 'solo' };
 
-  const users = userIds.map(id => feedbacks[id]).filter(Boolean);
+  const users = activeUserIds.map(id => feedbacks[id]).filter(Boolean);
 
   // Key agreement
   const keys = users.map(f => f.key).filter(k => k && k !== 'Unknown');
@@ -329,6 +346,8 @@ const registerRoomHandlers = (io) => {
 
     // ---- Audio Stream ----
     socket.on('audio-stream', async (data) => {
+      const reqTimestamp = Date.now();
+      
       // 1. Relay audio to other users in the room (peer broadcast)
       socket.to(data.roomId).emit('audio-stream', {
         userId: data.userId,
@@ -338,17 +357,51 @@ const registerRoomHandlers = (io) => {
       // 2. Buffer and forward to Python for AI analysis
       const analysisResult = await bufferAndAnalyze(data.userId, data.audioData);
       if (analysisResult) {
+        
+        // Prevent out-of-order packets and state races
+        if (!roomLatestFeedback[data.roomId]) roomLatestFeedback[data.roomId] = {};
+        const prevFeedback = roomLatestFeedback[data.roomId][data.userId];
+        const lastTs = prevFeedback?.timestamp || 0;
+        
+        if (reqTimestamp < lastTs) {
+          return; // Out of order packet, discard
+        }
+        
+        analysisResult.timestamp = reqTimestamp;
+        
+        // Temporal smoothing for chord (hold previous chord if N/C and within 1s)
+        if (analysisResult.detected_chord === 'N/C' && prevFeedback && prevFeedback.detected_chord !== 'N/C') {
+          if (reqTimestamp - prevFeedback.timestamp < 1000) {
+            analysisResult.detected_chord = prevFeedback.detected_chord;
+          }
+        }
+        
+        // BPM Rolling average with spike rejection:
+        // A jump of >50 BPM in one analysis window is almost certainly
+        // a librosa tempo-halving/doubling artifact on a short clip.
+        const prevBpms = prevFeedback?.bpmHistory || [];
+        if (analysisResult.bpm > 0) {
+          const lastValidBpm = prevBpms.length > 0 ? prevBpms[prevBpms.length - 1] : analysisResult.bpm;
+          const isSpike = Math.abs(analysisResult.bpm - lastValidBpm) > 50;
+          const bpmToAdd = isSpike ? lastValidBpm : analysisResult.bpm; // hold last if spike
+          const validBpms = [...prevBpms, bpmToAdd].slice(-3); // keep last 3 samples
+          analysisResult.bpm = Math.round((validBpms.reduce((a, b) => a + b, 0) / validBpms.length) * 10) / 10;
+          analysisResult.bpmHistory = validBpms;
+        } else {
+          analysisResult.bpmHistory = prevBpms;
+        }
+
         // 3. If room has a reference song, add chord comparison data
         const songData = getSongData(data.roomId);
         if (songData && songData.chords && analysisResult.detected_chord) {
           const practiceStartTime = data.practiceStartTime || null;
           if (practiceStartTime) {
             const elapsed = (Date.now() - practiceStartTime) / 1000;
-            const expectedChord = getExpectedChord(songData.chords, elapsed);
-            const matchStatus = compareChords(analysisResult.detected_chord, expectedChord, songData.key);
+            const expectedChords = getExpectedChordsWithTolerance(songData.chords, elapsed);
+            const matchStatus = compareChords(analysisResult.detected_chord, expectedChords, songData.key);
             
             const chordMatch = {
-              expected: expectedChord,
+              expected: expectedChords[0], // Display the primary active chord
               played: analysisResult.detected_chord,
               status: matchStatus,
               elapsed: Math.round(elapsed * 10) / 10

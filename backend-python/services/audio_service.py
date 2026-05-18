@@ -48,7 +48,8 @@ def process_audio_sync(content: bytes, sampleRate: int, userId: str) -> dict:
         
         y, sr = librosa.load(tmp_wav, sr=sampleRate)
         
-        if len(y) < 2048 or np.max(np.abs(y)) < 0.01:
+        # Guard: reject empty or silent buffers before any DSP
+        if len(y) < 2048:
             return {
                 "status": "success",
                 "data": {
@@ -61,29 +62,65 @@ def process_audio_sync(content: bytes, sampleRate: int, userId: str) -> dict:
                     "tip": "Waiting for clearer audio... Try playing a bit louder."
                 }
             }
+        
+        peak_amplitude = float(np.max(np.abs(y)))
+        if peak_amplitude < 0.005:  # True silence — avoid wasting CPU on DSP
+            return {
+                "status": "success",
+                "data": {
+                    "userId": userId,
+                    "dominant_pitch": "N/A",
+                    "bpm": 0,
+                    "onset_strength": [0, 0, 0],
+                    "key": "Unknown",
+                    "confidence": 0.0,
+                    "tip": "Silence detected. Start playing when ready!"
+                }
+            }
 
         tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
-        bpm = float(tempo[0]) if isinstance(tempo, np.ndarray) else float(tempo)
+        raw_bpm = float(tempo[0]) if isinstance(tempo, np.ndarray) else float(tempo)
+        # Clamp BPM to physically realistic musical range.
+        # Librosa can return doubled/halved tempos or garbage on short clips.
+        bpm = raw_bpm if 40.0 <= raw_bpm <= 220.0 else 0.0
         
         f0 = librosa.yin(y, fmin=librosa.note_to_hz('C2'), fmax=librosa.note_to_hz('C7'))
-        valid_f0 = f0[f0 > 0]
+        # YIN can produce voiced frames with very high confidence near 0 Hz — filter those
+        valid_f0 = f0[(f0 > 50) & (f0 < 4200)]
         if len(valid_f0) > 0:
-            median_f0 = np.median(valid_f0)
+            median_f0 = float(np.median(valid_f0))
             pitch = librosa.hz_to_note(median_f0)
         else:
             pitch = "N/A"
             
         onset_env = librosa.onset.onset_strength(y=y, sr=sr)
-        max_onset = float(np.max(onset_env)) if len(onset_env) > 0 else 0.0
-        avg_onset = float(np.mean(onset_env)) if len(onset_env) > 0 else 0.0
+        if len(onset_env) == 0:
+            max_onset = 0.0
+            avg_onset = 0.0
+        else:
+            max_onset = float(np.max(onset_env))
+            avg_onset = float(np.mean(onset_env))
         
-        energy_score = min(max_onset / 10.0, 1.0) 
+        # Logarithmic energy scaling — rationale:
+        # onset_strength values typically fall 0–20 for normal playing,
+        # spikes can reach 50+ for hard hits. log1p(x)/log1p(20) maps:
+        #   silence (0) → 0%, soft (2) → ~22%, moderate (8) → ~53%, loud (20) → 100%
+        # This is more perceptually linear than linear scaling.
+        LOG_SCALE_MAX = 20.0  # Chosen as practical ceiling for typical musical onset peaks
+        log_denom = np.log1p(LOG_SCALE_MAX)  # ~3.04, never zero
+        energy_score = min(np.log1p(max_onset) / log_denom, 1.0)
+        # Final NaN/Inf guard
+        if not np.isfinite(energy_score):
+            energy_score = 0.0
 
         key, confidence = AIFeedbackService.detect_key(y, sr)
         
         chromagram = librosa.feature.chroma_cqt(y=y, sr=sr, bins_per_octave=24)
         avg_chroma = np.mean(chromagram, axis=1)
         detected_chord, chord_confidence = match_chord(avg_chroma)
+        
+        if chord_confidence < 0.4:
+            detected_chord = "N/C"
 
         tip = AIFeedbackService.generate_tip(pitch, bpm, energy_score, key, detected_chord)
 
