@@ -12,6 +12,101 @@ const INSTRUMENT_EMOJI = {
   'Drums': '🥁', 'Keys': '🎹', 'Unknown': '🎵'
 };
 
+const INSTRUMENT_ACCENT = {
+  Guitar: '#f59e0b', Vocals: '#ec4899', Bass: '#8b5cf6',
+  Drums: '#ef4444', Keys: '#06b6d4',
+};
+
+/** Letter grade from 0–100 accuracy score */
+const getGrade = (score) => {
+  if (score >= 90) return { letter: 'S', color: '#ffd700', label: 'Outstanding' };
+  if (score >= 75) return { letter: 'A', color: '#22c55e', label: 'Excellent' };
+  if (score >= 55) return { letter: 'B', color: '#3b82f6', label: 'Good' };
+  if (score >= 35) return { letter: 'C', color: '#f59e0b', label: 'Keep Practising' };
+  return           { letter: 'D', color: '#ef4444', label: 'Needs Work' };
+};
+
+/**
+ * Generate a personalised written review for the local user
+ * based on their instrument and session stats.
+ */
+const generatePersonalReview = (instrument, localStats, feedbackHistory, songData) => {
+  const name = localStats?.username || 'You';
+
+  // ---- Guitar / Keys ----
+  if (instrument === 'Guitar' || instrument === 'Keys') {
+    if (!localStats || localStats.total === 0) {
+      return `${name}, the AI couldn't collect enough chord data this session. Try playing more continuously next time!`;
+    }
+    const { accuracy, perfect, good, offKey, total, topMissed } = localStats;
+    const topMissedStr = topMissed?.length > 0
+      ? topMissed.slice(0, 2).map(m => `${m.chord}`).join(' and ')
+      : null;
+    if (accuracy >= 85) {
+      return `Outstanding session, ${name}! You hit ${perfect} perfect chord matches out of ${total} — that's elite-level accuracy. ${topMissedStr ? `The only chords that slipped were ${topMissedStr}; worth a quick run-through.` : 'Your chord changes were locked in throughout.'}`;
+    }
+    if (accuracy >= 65) {
+      return `Solid session, ${name}. You nailed ${perfect} chords perfectly and had ${good} close matches. ${topMissedStr ? `Focus on the ${topMissedStr} transition in your next practice — that's where most of the ${offKey} misses happened.` : 'Keep refining those transitions.'}`;
+    }
+    if (accuracy >= 40) {
+      return `You're getting there, ${name}. ${offKey} chord misses this session — ${topMissedStr ? `mostly on ${topMissedStr}` : 'spread across a few chords'}. Try slow-practice drills, then gradually build up tempo.`;
+    }
+    return `Keep at it, ${name}! Chord accuracy was low this session, but that's what practice is for. ${topMissedStr ? `Start by mastering ${topMissedStr} in isolation before playing them in context.` : 'Break each chord change into smaller steps.'}`;
+  }
+
+  // ---- Vocals ----
+  if (instrument === 'Vocals') {
+    const pitches = feedbackHistory
+      .filter(f => f.dominant_pitch && f.dominant_pitch !== 'N/A')
+      .map(f => f.dominant_pitch);
+    const energies = feedbackHistory.map(f => f.onset_strength?.[1] || 0);
+    const avgEnergy = energies.length > 0 ? energies.reduce((a, b) => a + b, 0) / energies.length : 0;
+    const uniqueNotes = [...new Set(pitches)].length;
+    if (pitches.length === 0) {
+      return `${name}, the AI had trouble detecting your pitch. Make sure you're singing directly into the mic and projecting clearly.`;
+    }
+    if (avgEnergy >= 0.5) {
+      return `Great projection, ${name}! The AI detected a range of ${uniqueNotes} distinct notes throughout your session. Your volume and energy levels were strong — focus next on staying precisely centred on each note for cleaner intonation.`;
+    }
+    if (avgEnergy >= 0.25) {
+      return `Decent vocal performance, ${name}. ${uniqueNotes} notes detected across your session. Project a bit more from the diaphragm — the analysis will be sharper and your tone will carry further.`;
+    }
+    return `${name}, your vocal volume was on the quieter side this session. Try projecting more and make sure the mic is close enough. ${uniqueNotes > 0 ? `Still detected ${uniqueNotes} distinct notes — good foundation!` : ''}`;
+  }
+
+  // ---- Bass ----
+  if (instrument === 'Bass') {
+    const bpms = feedbackHistory.map(f => f.bpm).filter(b => b > 0);
+    const avgBpm = bpms.length > 0 ? bpms.reduce((a, b) => a + b, 0) / bpms.length : 0;
+    const energies = feedbackHistory.map(f => f.onset_strength?.[1] || 0);
+    const avgEnergy = energies.length > 0 ? energies.reduce((a, b) => a + b, 0) / energies.length : 0;
+    if (avgBpm > 0 && avgEnergy > 0.3) {
+      return `Tight bass work, ${name}! You held a groove around ${Math.round(avgBpm)} BPM with good energy throughout. The low-end felt consistent — keep locking in with the kick drum for maximum impact.`;
+    }
+    if (avgBpm > 0) {
+      return `${name}, your root notes tracked well at ~${Math.round(avgBpm)} BPM. Push your attack a little more to get the groove really thumping — the bass needs to drive the band.`;
+    }
+    return `${name}, keep laying down that foundation. More consistent note attacks will help the AI track your bass line more accurately.`;
+  }
+
+  // ---- Drums ----
+  if (instrument === 'Drums') {
+    const bpms = feedbackHistory.map(f => f.bpm).filter(b => b > 0);
+    const avgBpm = bpms.length > 0 ? bpms.reduce((a, b) => a + b, 0) / bpms.length : 0;
+    const maxEnergy = Math.max(...feedbackHistory.map(f => f.onset_strength?.[1] || 0), 0);
+    if (avgBpm > 0 && maxEnergy > 0.6) {
+      return `Powerful session, ${name}! You drove the band at ${Math.round(avgBpm)} BPM with peak energy hitting ${Math.round(maxEnergy * 100)}%. Consistency is everything — aim to keep that tempo rock-solid on the next run.`;
+    }
+    if (avgBpm > 0) {
+      return `Solid tempo at ${Math.round(avgBpm)} BPM, ${name}. Add more power to your hits — a stronger attack gives the whole band a better groove reference.`;
+    }
+    return `${name}, the AI detected rhythm patterns in your playing. Keep those beats consistent and make sure the mic can hear your kit clearly.`;
+  }
+
+  // ---- Fallback ----
+  return `Great session, ${name}! Keep playing and the AI will give you deeper insights each time.`;
+};
+
 const generatePerformanceSummary = (stats) => {
   const parts = [];
   if (stats.duration > 0) parts.push(`Your jam session lasted ${formatDuration(stats.duration)}.`);
@@ -38,6 +133,9 @@ const SessionSummary = ({
   practiceSummary = null,
   userAccuracies = {},
   participants = [],
+  localUserId = null,
+  localInstrument = 'Guitar',
+  localUsername = 'You',
   onClose,
   onBackToLobby
 }) => {
@@ -67,6 +165,34 @@ const SessionSummary = ({
     return null;
   }, [practiceSummary, userAccuracies]);
 
+  // ---- Personal review for the LOCAL user ----
+  const localStats = useMemo(() => {
+    if (!localUserId) return null;
+    return finalUserStats?.[localUserId] || null;
+  }, [finalUserStats, localUserId]);
+
+  // Filter feedbackHistory to only the local user's entries
+  const localFeedbackHistory = useMemo(() => {
+    if (!localUserId) return feedbackHistory;
+    return feedbackHistory.filter(f => f.userId === localUserId);
+  }, [feedbackHistory, localUserId]);
+
+  const personalReview = useMemo(() =>
+    generatePersonalReview(localInstrument, localStats, localFeedbackHistory, songData),
+    [localInstrument, localStats, localFeedbackHistory, songData]
+  );
+
+  const personalGrade = useMemo(() => {
+    if (localStats?.accuracy != null) return getGrade(localStats.accuracy);
+    // For non-chord instruments derive a rough score from energy
+    const energies = localFeedbackHistory.map(f => f.onset_strength?.[1] || 0);
+    if (energies.length === 0) return null;
+    const avgE = energies.reduce((a, b) => a + b, 0) / energies.length;
+    return getGrade(Math.round(avgE * 100));
+  }, [localStats, localFeedbackHistory]);
+
+  const accent = INSTRUMENT_ACCENT[localInstrument] || 'var(--primary)';
+
   const handleCopyStats = () => {
     const text = [
       '🎸 AI Jam Room Session Summary',
@@ -90,6 +216,53 @@ const SessionSummary = ({
           <h2 className="ss-title">Session Complete</h2>
           <p className="ss-subtitle">Here's how your jam went</p>
         </div>
+
+        {/* ── Personal Report Card (local user only) ── */}
+        {personalGrade && (
+          <div className="ss-personal-card" style={{ '--pr-accent': accent }}>
+            <div className="ss-pr-header">
+              <span className="ss-pr-emoji">{INSTRUMENT_EMOJI[localInstrument] || '🎵'}</span>
+              <div className="ss-pr-info">
+                <div className="ss-pr-name">{localUsername}'s Report</div>
+                <div className="ss-pr-instrument">{localInstrument}</div>
+              </div>
+              <div className="ss-pr-grade" style={{ color: personalGrade.color, borderColor: personalGrade.color }}>
+                <span className="ss-pr-grade-letter">{personalGrade.letter}</span>
+                <span className="ss-pr-grade-label">{personalGrade.label}</span>
+              </div>
+            </div>
+            <p className="ss-pr-review">{personalReview}</p>
+            {/* Instrument-specific quick stats */}
+            {localStats && (localInstrument === 'Guitar' || localInstrument === 'Keys') && (
+              <div className="ss-pr-stats">
+                <div className="ss-pr-stat">
+                  <span className="ss-pr-stat-val perfect">{localStats.perfect}</span>
+                  <span className="ss-pr-stat-lbl">Perfect</span>
+                </div>
+                <div className="ss-pr-stat">
+                  <span className="ss-pr-stat-val good">{localStats.good}</span>
+                  <span className="ss-pr-stat-lbl">Close</span>
+                </div>
+                <div className="ss-pr-stat">
+                  <span className="ss-pr-stat-val off-key">{localStats.offKey}</span>
+                  <span className="ss-pr-stat-lbl">Missed</span>
+                </div>
+                <div className="ss-pr-stat">
+                  <span className="ss-pr-stat-val">{localStats.accuracy}%</span>
+                  <span className="ss-pr-stat-lbl">Accuracy</span>
+                </div>
+              </div>
+            )}
+            {localStats?.topMissed?.length > 0 && (
+              <div className="ss-pr-missed">
+                <span className="ss-pr-missed-lbl">Work on: </span>
+                {localStats.topMissed.map((m, i) => (
+                  <span key={i} className="ss-pr-missed-chip">{m.chord}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Stats Grid */}
         <div className="ss-stats-grid">

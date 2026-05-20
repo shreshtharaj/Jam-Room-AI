@@ -1,0 +1,332 @@
+/* ================================================================
+   PersonalFeedbackPanel — Instrument-specific live feedback card
+   Shown only to the local user, accent colour changes per instrument.
+   ================================================================ */
+
+.personal-feedback-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 2px solid var(--pfp-accent, var(--primary));
+  position: relative;
+  overflow: hidden;
+}
+
+/* Subtle accent glow behind the card */
+.personal-feedback-panel::before {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--pfp-accent, var(--primary));
+  opacity: 0.07;
+  pointer-events: none;
+  filter: blur(30px);
+}
+
+/* ---- Header ---- */
+.pfp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1rem 0.75rem;
+}
+
+.pfp-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pfp-emoji {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.pfp-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.pfp-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--pfp-accent, var(--primary));
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.pfp-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.pfp-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background 0.3s ease;
+  flex-shrink: 0;
+}
+
+.pfp-live-dot.active {
+  background: var(--pfp-accent, var(--success));
+  box-shadow: 0 0 8px var(--pfp-accent, var(--success));
+  animation: pfpPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pfpPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(1.3); }
+}
+
+/* ---- Waiting state ---- */
+.pfp-waiting {
+  padding: 1.2rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.dot-anim::after {
+  content: '...';
+  animation: dotsAnim 1.4s steps(4, end) infinite;
+}
+
+@keyframes dotsAnim {
+  0%  { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+}
+
+/* ---- Body ---- */
+.pfp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 1rem 0.5rem;
+}
+
+/* ---- Main metric (chord / note / BPM) ---- */
+.pfp-main-metric {
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.pfp-metric-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 0.25rem;
+}
+
+.pfp-metric-value {
+  font-size: 2.8rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.pfp-metric-value.chord {
+  color: var(--pfp-accent, var(--primary));
+  font-size: 2.4rem;
+}
+
+.pfp-metric-value.note {
+  color: var(--pfp-accent, var(--secondary));
+  font-size: 2.4rem;
+}
+
+.pfp-metric-value.bpm {
+  color: var(--pfp-accent, var(--danger));
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3rem;
+}
+
+.pfp-bpm-unit {
+  font-size: 1rem;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.pfp-tempo-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
+}
+
+/* ---- Chord confidence bar ---- */
+.pfp-confidence-bar {
+  height: 3px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 2px;
+  margin: 0.4rem auto 0;
+  width: 80%;
+  overflow: hidden;
+}
+
+.pfp-conf-fill {
+  height: 100%;
+  background: var(--pfp-accent, var(--primary));
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+/* ---- Chord match badge ---- */
+.pfp-match-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  transition: background 0.3s ease;
+}
+
+.pfp-match-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.pfp-match-expected {
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+/* ---- Stats row ---- */
+.pfp-stats-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pfp-stat {
+  flex: 1;
+  background: rgba(255,255,255,0.04);
+  border-radius: 10px;
+  padding: 0.6rem 0.4rem;
+  text-align: center;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.pfp-stat-val {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.pfp-stat-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ---- Compatible chords ---- */
+.pfp-compat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pfp-compat-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.pfp-compat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.pfp-chip {
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+.pfp-chip.active {
+  background: var(--pfp-accent, var(--primary));
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+/* ---- Energy bar ---- */
+.pfp-energy-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pfp-energy-lbl {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  min-width: 54px;
+}
+
+.pfp-energy-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.pfp-energy-fill {
+  height: 100%;
+  background: var(--pfp-accent, var(--primary));
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.pfp-energy-fill.high { background: var(--success); }
+.pfp-energy-fill.low  { background: var(--text-muted); }
+
+.pfp-energy-pct {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  min-width: 30px;
+  text-align: right;
+}
+
+/* ---- Personal AI Tip ---- */
+.pfp-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  background: rgba(255,255,255,0.03);
+  border-top: 1px solid rgba(255,255,255,0.05);
+  padding: 0.75rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.pfp-tip-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pfp-tip-text {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}

@@ -7,6 +7,7 @@ import { useJamSession } from '../hooks/useJamSession';
 import RemoteUserAudio from '../components/RemoteUserAudio';
 import AudioVisualizer from '../components/AudioVisualizer';
 import LiveFeedbackPanel from '../components/LiveFeedbackPanel';
+import PersonalFeedbackPanel from '../components/PersonalFeedbackPanel';
 import SessionSummary from '../components/SessionSummary';
 import SongUploader from '../components/SongUploader';
 import SongPracticePanel from '../components/SongPracticePanel';
@@ -309,10 +310,18 @@ const JamRoom = () => {
             </ul>
           </div>
 
+          {/* ── Personal feedback — visible only to the local user ── */}
+          <PersonalFeedbackPanel
+            instrument={instrument}
+            localFeedback={feedback[socket.id]}
+            isRecording={isRecording}
+            username={username}
+          />
+
           <div className="feedback-panel glass-panel">
             <h3 className="panel-title">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '8px'}}><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-              Live AI Feedback
+              Band Feedback
             </h3>
             <LiveFeedbackPanel allFeedback={feedback} participants={participants} isRecording={isRecording} localUserId={socket.id} liveSynergy={liveSynergy} />
           </div>
@@ -328,6 +337,9 @@ const JamRoom = () => {
           practiceSummary={practiceSummary}
           userAccuracies={userAccuracies}
           participants={participants}
+          localUserId={socket.id}
+          localInstrument={instrument}
+          localUsername={username}
           onClose={handleCloseSummary}
           onBackToLobby={handleBackToLobby}
         />

@@ -556,3 +556,173 @@
   50% { transform: scale(1.2) rotate(10deg); }
   100% { transform: scale(1) rotate(0deg); }
 }
+
+/* ══════════════════════════════════════════════════
+   Personal Report Card  — shown only to the local user
+   Accent colour driven by --pr-accent (set inline per instrument)
+   ══════════════════════════════════════════════════ */
+
+.ss-personal-card {
+  background: linear-gradient(135deg,
+    rgba(0,0,0,0.35),
+    rgba(0,0,0,0.25)
+  );
+  border: 1px solid var(--pr-accent, rgba(99,102,241,0.3));
+  border-radius: 18px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  position: relative;
+  overflow: hidden;
+  animation: prSlideIn 0.5s cubic-bezier(0.16,1,0.3,1) 0.1s both;
+}
+
+/* Subtle ambient glow behind card */
+.ss-personal-card::before {
+  content: '';
+  position: absolute;
+  top: -30px; right: -30px;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: var(--pr-accent, rgba(99,102,241,0.5));
+  opacity: 0.06;
+  filter: blur(25px);
+  pointer-events: none;
+}
+
+@keyframes prSlideIn {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Header row ---- */
+.ss-pr-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ss-pr-emoji {
+  font-size: 1.8rem;
+  flex-shrink: 0;
+}
+
+.ss-pr-info {
+  flex: 1;
+}
+
+.ss-pr-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ss-pr-instrument {
+  font-size: 0.72rem;
+  color: var(--pr-accent, var(--primary));
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-top: 0.1rem;
+}
+
+/* ---- Grade badge ---- */
+.ss-pr-grade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2px solid;
+  border-radius: 12px;
+  padding: 0.3rem 0.7rem;
+  min-width: 52px;
+  flex-shrink: 0;
+}
+
+.ss-pr-grade-letter {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.ss-pr-grade-label {
+  font-size: 0.58rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* ---- Written review ---- */
+.ss-pr-review {
+  font-size: 0.86rem;
+  color: var(--text-main);
+  line-height: 1.65;
+  padding: 0.6rem 0.8rem;
+  background: rgba(255,255,255,0.03);
+  border-radius: 10px;
+  border-left: 3px solid var(--pr-accent, var(--primary));
+}
+
+/* ---- Quick stat row (Guitar / Keys) ---- */
+.ss-pr-stats {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ss-pr-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255,255,255,0.04);
+  border-radius: 10px;
+  padding: 0.5rem 0.3rem;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.ss-pr-stat-val {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.ss-pr-stat-val.perfect { color: #10b981; }
+.ss-pr-stat-val.good    { color: #f59e0b; }
+.ss-pr-stat-val.off-key { color: #ef4444; }
+
+.ss-pr-stat-lbl {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 0.15rem;
+}
+
+/* ---- "Work on" missed chords ---- */
+.ss-pr-missed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+}
+
+.ss-pr-missed-lbl {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.ss-pr-missed-chip {
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.2);
+  color: #fca5a5;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
