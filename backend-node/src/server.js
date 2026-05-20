@@ -29,13 +29,22 @@ const { registerRoomHandlers } = require('./sockets/roomHandler');
 // ---- Security & Rate Limiting Config ----
 const allowedOrigins = process.env.ALLOWED_ORIGINS 
   ? process.env.ALLOWED_ORIGINS.split(',') 
-  : ['http://localhost:5173', 'https://localhost:5173'];
+  : [
+      'http://localhost:5173',
+      'https://localhost:5173',
+      'http://localhost:3001',
+      'https://localhost:3444',
+    ];
 
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps or curl requests)
+    // Allow requests with no origin (curl, mobile apps, Postman)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1 || origin.startsWith('http://192.168.')) {
+    // Allow any 192.168.x.x (LAN phones)
+    if (origin.startsWith('http://192.168.') || origin.startsWith('https://192.168.')) {
+      return callback(null, true);
+    }
+    if (allowedOrigins.indexOf(origin) !== -1) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -139,13 +148,27 @@ registerSongRoutes(app, io, upload);
 if (httpsApp) {
   registerSongRoutes(httpsApp, io, upload);
 
-  // Vite proxy MUST be last — it catches all unmatched routes
+  // Vite proxy MUST be last — it catches all unmatched routes.
+  // target must be HTTPS because Vite is also running with SSL certs.
+  // secure:false bypasses the self-signed cert rejection.
   httpsApp.use(
     '/',
     createProxyMiddleware({
-      target: 'http://localhost:5173',
+      target: 'https://localhost:5173',
       changeOrigin: true,
+      secure: false, // allow self-signed cert from Vite
       ws: true, // proxy websockets (Vite HMR)
+      on: {
+        error: (err, req, res) => {
+          console.error('[Proxy Error]', err.message);
+          // res can be a net.Socket (WebSocket upgrade) — only call HTTP methods
+          // on a real HTTP ServerResponse object.
+          if (res && typeof res.writeHead === 'function' && !res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain' });
+            res.end('Proxy error: Vite dev server may not be running on port 5173.');
+          }
+        },
+      },
     })
   );
 }

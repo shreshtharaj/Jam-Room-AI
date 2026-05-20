@@ -61,7 +61,12 @@ const Landing = () => {
       await checkRoom(code);
       navigate(`/room/${code}`);
     } catch (err) {
-      setError(err.message || 'Room not found');
+      // TypeError = network failure (cert not trusted, server down, etc.)
+      if (err instanceof TypeError) {
+        setError('Cannot reach server. Make sure you accepted the certificate warning and are on the same Wi-Fi.');
+      } else {
+        setError(err.message || 'Room not found');
+      }
     } finally {
       setIsLoading(false);
     }
