@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   frontend:
     build:
@@ -13,23 +11,26 @@ services:
       - backend-node
     networks:
       - jam-network
+    restart: on-failure
 
   backend-node:
     build:
       context: ./backend-node
     ports:
       - "3001:3001"
+      - "3444:3444"
     environment:
       - NODE_ENV=production
       - PORT=3001
       - PYTHON_BACKEND_URL=http://backend-python:8002
-      - ALLOWED_ORIGINS=http://localhost,http://localhost:80
+      - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://localhost:5173,https://localhost:5173
     volumes:
       - uploads_data:/app/data/uploads
     depends_on:
       - backend-python
     networks:
       - jam-network
+    restart: on-failure
 
   backend-python:
     build:
@@ -40,6 +41,9 @@ services:
       - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://backend-node:3001
     networks:
       - jam-network
+    restart: on-failure
+    # Increase shared memory for NumPy/Librosa operations
+    shm_size: '256mb'
 
 networks:
   jam-network:

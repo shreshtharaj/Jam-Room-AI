@@ -5,6 +5,7 @@ import numpy as np
 import librosa
 import traceback
 import sys
+import gc
 
 # Find ffmpeg binary
 try:
@@ -143,6 +144,12 @@ def process_audio_sync(content: bytes, sampleRate: int, userId: str) -> dict:
         print(traceback.format_exc())
         return {"status": "error", "message": str(e)}
     finally:
+        # Explicitly free audio arrays from memory — prevents OOM accumulation
+        try:
+            del y
+        except NameError:
+            pass
+        gc.collect()
         for path in [tmp_webm, tmp_wav]:
             if path and os.path.exists(path):
                 try:
@@ -172,6 +179,12 @@ def process_song_sync(content: bytes, filename: str) -> dict:
         print(traceback.format_exc())
         return {"status": "error", "message": str(e)}
     finally:
+        # Explicitly free song audio array — full songs are large, release immediately
+        try:
+            del y
+        except NameError:
+            pass
+        gc.collect()
         for path in [tmp_input, tmp_wav]:
             if path and os.path.exists(path):
                 try:
