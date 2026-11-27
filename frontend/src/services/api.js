@@ -4,8 +4,11 @@
 const BACKEND_HOST = window.location.hostname || 'localhost';
 const isLocalhost = BACKEND_HOST === 'localhost' || BACKEND_HOST === '127.0.0.1';
 
+const ENV_BACKEND = import.meta.env.VITE_BACKEND_URL;
 let API_BASE_URL;
-if (isLocalhost) {
+if (ENV_BACKEND !== undefined) {
+  API_BASE_URL = `${ENV_BACKEND}/api`;
+} else if (isLocalhost) {
   API_BASE_URL = 'http://localhost:3001/api';
 } else {
   // On network: Node HTTPS server is on port 3444

@@ -6,7 +6,10 @@ import { io } from 'socket.io-client';
 const BACKEND_HOST = window.location.hostname || 'localhost';
 const isLocalhost = BACKEND_HOST === 'localhost' || BACKEND_HOST === '127.0.0.1';
 
-const URL = isLocalhost
+const ENV_BACKEND = import.meta.env.VITE_BACKEND_URL;
+const URL = ENV_BACKEND !== undefined
+  ? (ENV_BACKEND || undefined)
+  : isLocalhost
   ? 'http://localhost:3001'
   : `https://${BACKEND_HOST}:3444`;
 
