@@ -19,8 +19,9 @@ all three services: `frontend`, `backend-node`, and `backend-python`.
 Replace the placeholders with the domains shown by Railway. `VITE_API_URL`
 accepts either the backend origin or an origin ending in `/api`. These Vite
 variables are read at build time, so redeploy/rebuild the frontend after adding
-or changing them. The browser must be able to reach the Node backend over HTTPS;
-the Node service must reach Python using its Railway private domain.
+or changing them. The older `VITE_BACKEND_URL` variable is also accepted as a
+fallback for both URLs. The browser must be able to reach the Node backend over
+HTTPS; the Node service must reach Python using its Railway private domain.
 
 ## Verify
 
