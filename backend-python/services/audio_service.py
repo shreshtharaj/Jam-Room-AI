@@ -166,10 +166,13 @@ def process_song_sync(content: bytes, filename: str) -> dict:
             tmp.write(content)
             tmp_input = tmp.name
 
-        tmp_wav = tmp_input.rsplit('.', 1)[0] + '.wav'
-        convert_webm_to_wav(tmp_input, tmp_wav)
+        audio_path = tmp_input
+        if ext.lower() not in ('.wav', '.wave'):
+            tmp_wav = f'{tmp_input}.wav'
+            convert_webm_to_wav(tmp_input, tmp_wav)
+            audio_path = tmp_wav
         
-        y, sr = librosa.load(tmp_wav, sr=22050)
+        y, sr = librosa.load(audio_path, sr=22050)
         
         result = analyze_full_song(y, sr)
         
