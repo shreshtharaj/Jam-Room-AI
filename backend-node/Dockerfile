@@ -8,7 +8,6 @@ RUN npm ci --only=production
 COPY . .
 
 # Setup volumes for uploads and certificates
-VOLUME ["/app/data/uploads"]
 
 EXPOSE 3001 3444
 
