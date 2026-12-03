@@ -10,7 +10,7 @@ const FormData = require('form-data');
 const fs = require('fs');
 const path = require('path');
 
-const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8000';
+const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8002';
 
 // In-memory store: roomId → { filename, chords, key, bpm, duration, ... }
 const roomSongData = {};

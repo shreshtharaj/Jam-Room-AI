@@ -1,28 +1,4 @@
-// Auto-detect backend API base URL.
-//
-// Strategy:
-//   - localhost:5173  (Vite dev) → http://localhost:3001/api
-//   - <ip>:3444       (Node HTTPS proxy, mobile) → /api  (same-origin, avoids cert re-validation)
-//   - <ip>:5173       (Vite exposed on network) → https://<ip>:3444/api
-
-const BACKEND_HOST = window.location.hostname || 'localhost';
-const BACKEND_PORT = window.location.port;
-const isLocalhost = BACKEND_HOST === 'localhost' || BACKEND_HOST === '127.0.0.1';
-// When the page is served directly by the Node HTTPS proxy on 3444,
-// use a same-origin relative URL so the browser doesn't need to re-validate
-// the self-signed cert for fetch() calls.
-const isServedFromNode = BACKEND_PORT === '3444';
-
-let API_BASE_URL;
-if (isLocalhost) {
-  API_BASE_URL = 'http://localhost:3001/api';
-} else if (isServedFromNode) {
-  // Same server — use relative URL (no cert hassle)
-  API_BASE_URL = '/api';
-} else {
-  // Vite exposed on network (port 5173) — point at Node HTTPS
-  API_BASE_URL = `https://${BACKEND_HOST}:3444/api`;
-}
+import { API_BASE_URL } from './backendConfig';
 
 console.log('[API] Base URL:', API_BASE_URL);
 

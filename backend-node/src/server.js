@@ -28,7 +28,7 @@ const { registerRoomHandlers } = require('./sockets/roomHandler');
 
 // ---- Security & Rate Limiting Config ----
 const allowedOrigins = process.env.ALLOWED_ORIGINS 
-  ? process.env.ALLOWED_ORIGINS.split(',') 
+  ? process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean)
   : [
       'http://localhost:5173',
       'https://localhost:5173',
@@ -129,7 +129,7 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
 // ---- Socket.io ----
 const ioOptions = {
   cors: {
-    origin: '*',
+    origin: corsOptions.origin,
     methods: ['GET', 'POST'],
     credentials: true
   }

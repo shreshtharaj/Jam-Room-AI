@@ -13,7 +13,7 @@
 const axios = require('axios');
 const FormData = require('form-data');
 
-const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8000';
+const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8002';
 const CHUNKS_BEFORE_ANALYSIS = 5;       // ~1.25 seconds at 250ms per chunk
 
 // Per-socket audio buffer store
