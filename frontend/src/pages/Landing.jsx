@@ -76,9 +76,7 @@ const Landing = () => {
     <div className="landing-container">
       {/* Hero Section */}
       <div className="hero">
-        <h1 className="hero-title">
-          <img className="hero-logo" src="/jam-room-ai-logo.png" alt="AI Jam Room" />
-        </h1>
+        <h1 className="hero-title">AI Jam Room</h1>
         <p className="tagline">
           Collaborate with musicians in real-time. Get instant AI-powered
           feedback on pitch, rhythm, and harmony.
