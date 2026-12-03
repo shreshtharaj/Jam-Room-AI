@@ -213,9 +213,7 @@ const JamRoom = () => {
     <div className="jam-room-container">
       <header className="header">
         <div className="logo-area">
-          <h1>
-            <img className="brand-logo" src="/jam-room-ai-logo.png" alt="AI Jam Room" />
-          </h1>
+          <h1>AI Jam Room</h1>
           <p>Real-time collaborative music environment</p>
         </div>
         <div className="header-right">
