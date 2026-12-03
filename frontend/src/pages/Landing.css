@@ -52,22 +52,16 @@
   animation: fadeInDown 0.8s ease-out;
 }
 
-.hero-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
-  display: inline-block;
-  animation: bounceIn 1s ease-out;
+.hero-title {
+  line-height: 0;
 }
 
-.hero h1 {
-  font-size: 3.5rem;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--primary), #a855f7, var(--secondary));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-size: 200% 200%;
-  animation: gradientShift 4s ease-in-out infinite;
-  line-height: 1.2;
+.hero-logo {
+  display: block;
+  width: min(80vw, 320px);
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 16px 45px rgba(139, 92, 246, 0.16);
 }
 
 .hero .tagline {
@@ -78,18 +72,6 @@
   margin-left: auto;
   margin-right: auto;
   line-height: 1.6;
-}
-
-@keyframes gradientShift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-@keyframes bounceIn {
-  0% { transform: scale(0.3); opacity: 0; }
-  50% { transform: scale(1.1); }
-  70% { transform: scale(0.95); }
-  100% { transform: scale(1); opacity: 1; }
 }
 
 /* Action Cards */
@@ -112,8 +94,8 @@
     max-width: 340px;
     width: 100%;
   }
-  .hero h1 {
-    font-size: 2.4rem;
+  .hero-logo {
+    width: min(82vw, 280px);
   }
 }
 
